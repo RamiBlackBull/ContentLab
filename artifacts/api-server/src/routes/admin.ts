@@ -304,11 +304,16 @@ router.get("/admin/usage", async (_req, res): Promise<void> => {
     count,
   }));
 
+  const totalU = totalUsers ?? 0;
+  const subbed = subscribedUsers ?? 0;
+  const conversionRate = totalU > 0 ? Math.round((subbed / totalU) * 1000) / 10 : 0;
+
   res.json({
-    totalUsers: totalUsers ?? 0,
+    totalUsers: totalU,
     totalGenerations: totalGenerations ?? 0,
     activeTrialUsers: activeTrialUsers ?? 0,
-    subscribedUsers: subscribedUsers ?? 0,
+    subscribedUsers: subbed,
+    conversionRate,
     generationsLast7Days: last7,
     topPlatforms,
     modeBreakdown,

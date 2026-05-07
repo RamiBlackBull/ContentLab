@@ -128,7 +128,10 @@ function OverviewTab() {
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Subscribed</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold">{stats.subscribedUsers}</div></CardContent>
+          <CardContent>
+            <div className="text-3xl font-bold">{stats.subscribedUsers}</div>
+            <div className="text-xs text-zinc-500 mt-1">{stats.conversionRate}% conversion</div>
+          </CardContent>
         </Card>
       </div>
 
@@ -870,7 +873,7 @@ function KbTab() {
             <div className="space-y-2">
               <Label>Tags (comma separated)</Label>
               <Input value={form.tags} onChange={e => setForm({...form, tags: e.target.value})} placeholder="e.g. hook, real estate, direct" />
-              <p className="text-xs text-zinc-500">Tags must include 'hook', 'script', or 'adcopy' to be picked up by generation hot-context.</p>
+              <p className="text-xs text-zinc-500">Tags + Type drive retrieval. Use platform/audience/length tags (e.g. "instagram, real-estate, short") to bias the hybrid retriever toward the right context for each generation.</p>
             </div>
             <div className="space-y-2">
               <Label>Content Body</Label>

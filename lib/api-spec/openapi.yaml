@@ -988,6 +988,7 @@ components:
         totalGenerations: { type: integer }
         activeTrialUsers: { type: integer }
         subscribedUsers: { type: integer }
+        conversionRate: { type: number, description: "subscribedUsers / totalUsers as a percentage (0-100, one decimal)" }
         generationsLast7Days:
           type: array
           items:
@@ -1013,7 +1014,7 @@ components:
               count: { type: integer }
             required: [mode, count]
       required:
-        [totalUsers, totalGenerations, activeTrialUsers, subscribedUsers, generationsLast7Days, topPlatforms, modeBreakdown]
+        [totalUsers, totalGenerations, activeTrialUsers, subscribedUsers, conversionRate, generationsLast7Days, topPlatforms, modeBreakdown]
 
     Prompt:
       type: object

@@ -353,6 +353,11 @@ export const GetUsageStatsResponse = zod.object({
   totalGenerations: zod.number(),
   activeTrialUsers: zod.number(),
   subscribedUsers: zod.number(),
+  conversionRate: zod
+    .number()
+    .describe(
+      "subscribedUsers \/ totalUsers as a percentage (0-100, one decimal)",
+    ),
   generationsLast7Days: zod.array(
     zod.object({
       date: zod.string(),

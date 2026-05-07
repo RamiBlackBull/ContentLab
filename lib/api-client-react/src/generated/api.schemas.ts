@@ -226,6 +226,8 @@ export interface UsageStats {
   totalGenerations: number;
   activeTrialUsers: number;
   subscribedUsers: number;
+  /** subscribedUsers / totalUsers as a percentage (0-100, one decimal) */
+  conversionRate: number;
   generationsLast7Days: UsageStatsGenerationsLast7DaysItem[];
   topPlatforms: UsageStatsTopPlatformsItem[];
   modeBreakdown: UsageStatsModeBreakdownItem[];
