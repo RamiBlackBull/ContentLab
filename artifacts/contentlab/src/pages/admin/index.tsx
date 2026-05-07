@@ -180,6 +180,24 @@ function OverviewTab() {
           </Card>
         </div>
       </div>
+
+      <Card>
+        <CardHeader><CardTitle>Top Topics</CardTitle></CardHeader>
+        <CardContent>
+          {stats.topTopics.length === 0 ? (
+            <p className="text-sm text-zinc-500">No generations yet.</p>
+          ) : (
+            <ul className="divide-y divide-zinc-100">
+              {stats.topTopics.map((t) => (
+                <li key={t.topic} className="flex items-center justify-between py-2 text-sm">
+                  <span className="truncate pr-4">{t.topic}</span>
+                  <span className="text-zinc-500 tabular-nums">{t.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

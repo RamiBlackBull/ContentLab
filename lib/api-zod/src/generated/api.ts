@@ -404,6 +404,12 @@ export const GetUsageStatsResponse = zod.object({
       count: zod.number(),
     }),
   ),
+  topTopics: zod.array(
+    zod.object({
+      topic: zod.string(),
+      count: zod.number(),
+    }),
+  ),
 });
 
 /**

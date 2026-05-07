@@ -1051,8 +1051,16 @@ components:
               mode: { type: string }
               count: { type: integer }
             required: [mode, count]
+        topTopics:
+          type: array
+          items:
+            type: object
+            properties:
+              topic: { type: string }
+              count: { type: integer }
+            required: [topic, count]
       required:
-        [totalUsers, totalGenerations, activeTrialUsers, subscribedUsers, conversionRate, generationsLast7Days, topPlatforms, modeBreakdown]
+        [totalUsers, totalGenerations, activeTrialUsers, subscribedUsers, conversionRate, generationsLast7Days, topPlatforms, modeBreakdown, topTopics]
 
     Prompt:
       type: object

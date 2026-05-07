@@ -221,6 +221,11 @@ export type UsageStatsModeBreakdownItem = {
   count: number;
 };
 
+export type UsageStatsTopTopicsItem = {
+  topic: string;
+  count: number;
+};
+
 export interface UsageStats {
   totalUsers: number;
   totalGenerations: number;
@@ -231,6 +236,7 @@ export interface UsageStats {
   generationsLast7Days: UsageStatsGenerationsLast7DaysItem[];
   topPlatforms: UsageStatsTopPlatformsItem[];
   modeBreakdown: UsageStatsModeBreakdownItem[];
+  topTopics: UsageStatsTopTopicsItem[];
 }
 
 export interface Prompt {

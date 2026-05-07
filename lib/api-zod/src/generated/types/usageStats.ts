@@ -8,6 +8,7 @@
 import type { UsageStatsGenerationsLast7DaysItem } from "./usageStatsGenerationsLast7DaysItem";
 import type { UsageStatsModeBreakdownItem } from "./usageStatsModeBreakdownItem";
 import type { UsageStatsTopPlatformsItem } from "./usageStatsTopPlatformsItem";
+import type { UsageStatsTopTopicsItem } from "./usageStatsTopTopicsItem";
 
 export interface UsageStats {
   totalUsers: number;
@@ -19,4 +20,5 @@ export interface UsageStats {
   generationsLast7Days: UsageStatsGenerationsLast7DaysItem[];
   topPlatforms: UsageStatsTopPlatformsItem[];
   modeBreakdown: UsageStatsModeBreakdownItem[];
+  topTopics: UsageStatsTopTopicsItem[];
 }

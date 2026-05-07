@@ -50,5 +50,6 @@ export * from "./usageStats";
 export * from "./usageStatsGenerationsLast7DaysItem";
 export * from "./usageStatsModeBreakdownItem";
 export * from "./usageStatsTopPlatformsItem";
+export * from "./usageStatsTopTopicsItem";
 export * from "./userPublic";
 export * from "./userRecord";

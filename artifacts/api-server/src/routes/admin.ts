@@ -101,8 +101,9 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
   });
 });
 
+const PUBLIC_ADMIN_PATHS = new Set(["/auth/login", "/auth/sso/marketplace"]);
 router.use("/admin", (req, res, next) => {
-  if (req.path === "/auth/login") {
+  if (PUBLIC_ADMIN_PATHS.has(req.path)) {
     next();
     return;
   }
@@ -143,11 +144,17 @@ router.post("/admin/admins", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Password must be at least 8 characters" });
     return;
   }
+  const email = parsed.data.email.toLowerCase();
+  const [existing] = await db.select({ id: adminsTable.id }).from(adminsTable).where(eq(adminsTable.email, email));
+  if (existing) {
+    res.status(409).json({ error: "An admin with that email already exists" });
+    return;
+  }
   const passwordHash = await hashPassword(parsed.data.password);
   const [created] = await db
     .insert(adminsTable)
     .values({
-      email: parsed.data.email.toLowerCase(),
+      email,
       name: parsed.data.name,
       passwordHash,
     })
@@ -308,11 +315,15 @@ router.get("/admin/usage", async (_req, res): Promise<void> => {
   const allGens = await db.select().from(generationsTable);
   const platformCounts = new Map<string, number>();
   const modeCounts = new Map<string, number>();
+  const topicCounts = new Map<string, number>();
   for (const g of allGens) {
     const platform =
       ((g.inputs as Record<string, unknown>)?.["platform"] as string | undefined) ?? "unspecified";
     platformCounts.set(platform, (platformCounts.get(platform) ?? 0) + 1);
     modeCounts.set(g.mode, (modeCounts.get(g.mode) ?? 0) + 1);
+    const topicRaw = ((g.inputs as Record<string, unknown>)?.["topic"] as string | undefined) ?? "";
+    const topic = topicRaw.trim().toLowerCase().slice(0, 80);
+    if (topic) topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1);
   }
   const topPlatforms = Array.from(platformCounts.entries())
     .map(([platform, count]) => ({ platform, count }))
@@ -322,6 +333,10 @@ router.get("/admin/usage", async (_req, res): Promise<void> => {
     mode,
     count,
   }));
+  const topTopics = Array.from(topicCounts.entries())
+    .map(([topic, count]) => ({ topic, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
 
   const totalU = totalUsers ?? 0;
   const subbed = subscribedUsers ?? 0;
@@ -336,6 +351,7 @@ router.get("/admin/usage", async (_req, res): Promise<void> => {
     generationsLast7Days: last7,
     topPlatforms,
     modeBreakdown,
+    topTopics,
   });
 });
 
