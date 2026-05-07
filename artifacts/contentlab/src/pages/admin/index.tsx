@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useLocation } from "wouter";
 import { format } from "date-fns";
 import {
@@ -312,7 +312,7 @@ function PromptsTab() {
   const [testResult, setTestResult] = useState<GenerationOutput | null>(null);
 
   // Sync text when mode changes or data loads
-  useMemo(() => {
+  useEffect(() => {
     if (prompts) {
       const p = prompts.find(x => x.mode === mode);
       if (p) setPromptText(p.systemPrompt);
@@ -445,7 +445,7 @@ function SettingsTab() {
 
   const [form, setForm] = useState<Settings | null>(null);
 
-  useMemo(() => {
+  useEffect(() => {
     if (settings && !form) setForm(settings);
   }, [settings, form]);
 
@@ -563,7 +563,7 @@ function LandingTab() {
 
   const [form, setForm] = useState<LandingContent | null>(null);
 
-  useMemo(() => {
+  useEffect(() => {
     if (landing && !form) setForm(landing);
   }, [landing, form]);
 
@@ -1214,7 +1214,7 @@ function FormsTab() {
   const { toast } = useToast();
   const [form, setForm] = useState<FormSchemas | null>(null);
 
-  useMemo(() => {
+  useEffect(() => {
     if (schemas && !form) setForm(schemas);
   }, [schemas, form]);
 
