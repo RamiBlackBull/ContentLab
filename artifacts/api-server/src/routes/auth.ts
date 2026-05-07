@@ -31,6 +31,10 @@ router.post("/auth/signup-trial", async (req, res): Promise<void> => {
     return;
   }
   const data = parsed.data;
+  if (typeof data.password !== "string" || data.password.length < 8) {
+    res.status(400).json({ error: "Password must be at least 8 characters" });
+    return;
+  }
   const [existing] = await db
     .select()
     .from(usersTable)
