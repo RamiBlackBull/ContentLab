@@ -88,7 +88,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   res.json({ token, user: publicUser(user) });
 });
 
-router.post("/auth/logout", async (req, res): Promise<void> => {
+router.post("/auth/logout", requireUser, async (req, res): Promise<void> => {
   const auth = req.headers.authorization;
   if (auth?.startsWith("Bearer ")) {
     await destroySession(auth.slice(7));
