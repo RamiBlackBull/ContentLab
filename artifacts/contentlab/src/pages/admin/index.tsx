@@ -23,6 +23,10 @@ import {
   getGetAdminLandingQueryKey,
   getListKbQueryKey,
   getListAdminsQueryKey,
+  GenerationOutput,
+  Settings,
+  LandingContent,
+  KbEntry,
 } from "@workspace/api-client-react";
 import { removeAdminToken } from "@/lib/auth";
 import { useQueryClient } from "@tanstack/react-query";
@@ -293,7 +297,7 @@ function PromptsTab() {
   // Test state
   const [testTopic, setTestTopic] = useState("AI in Marketing");
   const [testVars, setTestVars] = useState(1);
-  const [testResult, setTestResult] = useState<any>(null);
+  const [testResult, setTestResult] = useState<GenerationOutput | null>(null);
 
   // Sync text when mode changes or data loads
   useMemo(() => {
@@ -305,7 +309,6 @@ function PromptsTab() {
 
   const handleSave = () => {
     updatePrompt.mutate(
-      // @ts-ignore
       { mode, data: { systemPrompt: promptText } },
       {
         onSuccess: () => {
@@ -320,13 +323,19 @@ function PromptsTab() {
   const handleTest = () => {
     setTestResult(null);
     testPrompt.mutate(
-      // @ts-ignore
       { mode, data: { inputs: { topic: testTopic }, variations: testVars } },
       {
         onSuccess: (res) => {
           setTestResult(res.output);
         },
-        onError: (err) => toast({ variant: "destructive", title: "Test failed", description: (err as any).message })
+        onError: (err) =>
+          toast({
+            variant: "destructive",
+            title: "Test failed",
+            description:
+              (err instanceof Error ? err.message : null) ||
+              "An error occurred.",
+          }),
       }
     );
   };
@@ -408,17 +417,18 @@ function SettingsTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const [form, setForm] = useState<any>(null);
+  const [form, setForm] = useState<Settings | null>(null);
 
   useMemo(() => {
     if (settings && !form) setForm(settings);
   }, [settings, form]);
 
   if (!form) return null;
+  const f = form;
 
   const handleSave = () => {
     updateSettings.mutate(
-      { data: form },
+      { data: f },
       {
         onSuccess: () => {
           toast({ title: "Settings saved" });
@@ -437,7 +447,7 @@ function SettingsTab() {
       <CardContent className="space-y-6">
         <div className="space-y-2">
           <Label>LLM Model</Label>
-          <Select value={form.model} onValueChange={v => setForm({...form, model: v})}>
+          <Select value={f.model} onValueChange={v => setForm({...f, model: v})}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="claude-3-5-sonnet-latest">claude-3-5-sonnet-latest</SelectItem>
@@ -448,28 +458,28 @@ function SettingsTab() {
         </div>
 
         <div className="space-y-4">
-          <Label>Hook Temperature ({form.temperatureHook})</Label>
-          <Slider min={0} max={1} step={0.05} value={[form.temperatureHook]} onValueChange={v => setForm({...form, temperatureHook: v[0]})} />
+          <Label>Hook Temperature ({f.temperatureHook})</Label>
+          <Slider min={0} max={1} step={0.05} value={[f.temperatureHook]} onValueChange={v => setForm({...f, temperatureHook: v[0]})} />
         </div>
 
         <div className="space-y-4">
-          <Label>Script Temperature ({form.temperatureScript})</Label>
-          <Slider min={0} max={1} step={0.05} value={[form.temperatureScript]} onValueChange={v => setForm({...form, temperatureScript: v[0]})} />
+          <Label>Script Temperature ({f.temperatureScript})</Label>
+          <Slider min={0} max={1} step={0.05} value={[f.temperatureScript]} onValueChange={v => setForm({...f, temperatureScript: v[0]})} />
         </div>
 
         <div className="space-y-4">
-          <Label>Ad Copy Temperature ({form.temperatureAdcopy})</Label>
-          <Slider min={0} max={1} step={0.05} value={[form.temperatureAdcopy]} onValueChange={v => setForm({...form, temperatureAdcopy: v[0]})} />
+          <Label>Ad Copy Temperature ({f.temperatureAdcopy})</Label>
+          <Slider min={0} max={1} step={0.05} value={[f.temperatureAdcopy]} onValueChange={v => setForm({...f, temperatureAdcopy: v[0]})} />
         </div>
 
         <div className="space-y-2">
           <Label>Max Output Tokens</Label>
-          <Input type="number" value={form.maxTokens} onChange={e => setForm({...form, maxTokens: parseInt(e.target.value) || 0})} />
+          <Input type="number" value={f.maxTokens} onChange={e => setForm({...f, maxTokens: parseInt(e.target.value) || 0})} />
         </div>
 
         <div className="space-y-2">
           <Label>Marketplace URL (For upgrades)</Label>
-          <Input type="url" value={form.marketplaceUrl} onChange={e => setForm({...form, marketplaceUrl: e.target.value})} />
+          <Input type="url" value={f.marketplaceUrl} onChange={e => setForm({...f, marketplaceUrl: e.target.value})} />
         </div>
 
         <Button onClick={handleSave} disabled={updateSettings.isPending}>
@@ -487,17 +497,18 @@ function LandingTab() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const [form, setForm] = useState<any>(null);
+  const [form, setForm] = useState<LandingContent | null>(null);
 
   useMemo(() => {
     if (landing && !form) setForm(landing);
   }, [landing, form]);
 
   if (!form) return null;
+  const f = form;
 
   const handleSave = () => {
     updateLanding.mutate(
-      { data: form },
+      { data: f },
       {
         onSuccess: () => {
           toast({ title: "Landing page updated" });
@@ -508,9 +519,9 @@ function LandingTab() {
     );
   };
 
-  const updateBullet = (idx: number, key: string, val: string) => {
+  const updateBullet = (idx: number, key: "title" | "body", val: string) => {
     const arr = [...form.bullets];
-    arr[idx][key] = val;
+    arr[idx] = { ...arr[idx], [key]: val };
     setForm({ ...form, bullets: arr });
   };
 
@@ -524,9 +535,9 @@ function LandingTab() {
     setForm({ ...form, bullets: [...form.bullets, { title: "New Feature", body: "Feature description." }] });
   };
 
-  const updateTestimonial = (idx: number, key: string, val: string) => {
+  const updateTestimonial = (idx: number, key: "quote" | "author" | "role", val: string) => {
     const arr = [...form.testimonials];
-    arr[idx][key] = val;
+    arr[idx] = { ...arr[idx], [key]: val };
     setForm({ ...form, testimonials: arr });
   };
 
@@ -565,7 +576,7 @@ function LandingTab() {
           <CardTitle>Features (Bullets)</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          {form.bullets.map((b: any, i: number) => (
+          {f.bullets.map((b, i) => (
             <div key={i} className="p-4 border rounded-md relative group space-y-4">
               <Button variant="ghost" size="icon" className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive" onClick={() => removeBullet(i)}>
                 <Trash2 className="h-4 w-4" />
@@ -583,7 +594,7 @@ function LandingTab() {
           <CardTitle>Testimonials</CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
-          {form.testimonials.map((t: any, i: number) => (
+          {f.testimonials.map((t, i) => (
             <div key={i} className="p-4 border rounded-md relative group space-y-4">
               <Button variant="ghost" size="icon" className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive" onClick={() => removeTestimonial(i)}>
                 <Trash2 className="h-4 w-4" />
@@ -637,7 +648,7 @@ function KbTab() {
     setDialogOpen(true);
   };
 
-  const handleOpenEdit = (item: any) => {
+  const handleOpenEdit = (item: KbEntry) => {
     setEditingId(item.id);
     setForm({ type: item.type, title: item.title, body: item.body, tags: item.tags.join(", ") });
     setDialogOpen(true);
@@ -653,7 +664,6 @@ function KbTab() {
 
     if (editingId) {
       updateKb.mutate(
-        // @ts-ignore
         { id: editingId, data: payload },
         {
           onSuccess: () => {
@@ -681,7 +691,6 @@ function KbTab() {
 
   const handleDelete = (id: number) => {
     deleteKb.mutate(
-      // @ts-ignore
       { id },
       {
         onSuccess: () => {
@@ -813,7 +822,6 @@ function AdminsTab() {
 
   const handleDelete = (id: number) => {
     deleteAdmin.mutate(
-      // @ts-ignore
       { id },
       {
         onSuccess: () => {

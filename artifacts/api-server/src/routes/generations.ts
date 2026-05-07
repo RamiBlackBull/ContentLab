@@ -8,7 +8,7 @@ import {
   DeleteGenerationParams,
   UpdateGenerationVariationsParams,
 } from "@workspace/api-zod";
-import { requireUser, type AuthedUserRequest } from "../lib/auth";
+import { requireUser } from "../lib/auth";
 import { computeQuota } from "../lib/quota";
 import { generate } from "../lib/generate";
 import { getSettings } from "../lib/settings";
@@ -19,29 +19,26 @@ router.use("/generations", requireUser);
 router.use("/generations/:id", requireUser);
 
 router.get("/generations/quota", async (req, res): Promise<void> => {
-  const r = req as AuthedUserRequest;
-  const quota = await computeQuota(r.user);
+  const quota = await computeQuota(req.user!);
   res.json(quota);
 });
 
 router.get("/generations", async (req, res): Promise<void> => {
-  const r = req as AuthedUserRequest;
   const rows = await db
     .select()
     .from(generationsTable)
-    .where(eq(generationsTable.userId, r.user.id))
+    .where(eq(generationsTable.userId, req.user!.id))
     .orderBy(desc(generationsTable.createdAt));
   res.json(rows);
 });
 
 router.post("/generations", async (req, res): Promise<void> => {
-  const r = req as AuthedUserRequest;
   const parsed = CreateGenerationBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const quota = await computeQuota(r.user);
+  const quota = await computeQuota(req.user!);
   if (!quota.canGenerate) {
     const settings = await getSettings();
     res.status(402).json({
@@ -66,7 +63,7 @@ router.post("/generations", async (req, res): Promise<void> => {
   const [row] = await db
     .insert(generationsTable)
     .values({
-      userId: r.user.id,
+      userId: req.user!.id,
       mode: parsed.data.mode,
       variations,
       inputs: parsed.data.inputs,
@@ -77,7 +74,6 @@ router.post("/generations", async (req, res): Promise<void> => {
 });
 
 router.get("/generations/:id", async (req, res): Promise<void> => {
-  const r = req as AuthedUserRequest;
   const params = GetGenerationParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -89,7 +85,7 @@ router.get("/generations/:id", async (req, res): Promise<void> => {
     .where(
       and(
         eq(generationsTable.id, params.data.id),
-        eq(generationsTable.userId, r.user.id),
+        eq(generationsTable.userId, req.user!.id),
       ),
     );
   if (!row) {
@@ -100,7 +96,6 @@ router.get("/generations/:id", async (req, res): Promise<void> => {
 });
 
 router.delete("/generations/:id", async (req, res): Promise<void> => {
-  const r = req as AuthedUserRequest;
   const params = DeleteGenerationParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -111,7 +106,7 @@ router.delete("/generations/:id", async (req, res): Promise<void> => {
     .where(
       and(
         eq(generationsTable.id, params.data.id),
-        eq(generationsTable.userId, r.user.id),
+        eq(generationsTable.userId, req.user!.id),
       ),
     )
     .returning();
@@ -123,7 +118,6 @@ router.delete("/generations/:id", async (req, res): Promise<void> => {
 });
 
 router.patch("/generations/:id/variations", async (req, res): Promise<void> => {
-  const r = req as AuthedUserRequest;
   const params = UpdateGenerationVariationsParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -140,7 +134,7 @@ router.patch("/generations/:id/variations", async (req, res): Promise<void> => {
     .where(
       and(
         eq(generationsTable.id, params.data.id),
-        eq(generationsTable.userId, r.user.id),
+        eq(generationsTable.userId, req.user!.id),
       ),
     )
     .returning();

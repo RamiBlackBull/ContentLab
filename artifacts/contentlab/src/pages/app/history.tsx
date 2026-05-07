@@ -123,7 +123,6 @@ export default function History() {
     }
 
     updateGeneration.mutate(
-      // @ts-ignore
       { id: selectedGen.id, data: { output: newOutput } },
       {
         onSuccess: () => {

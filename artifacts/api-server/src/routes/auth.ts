@@ -92,9 +92,9 @@ router.post("/auth/logout", async (req, res): Promise<void> => {
 });
 
 router.get("/auth/me", requireUser, async (req, res): Promise<void> => {
-  const r = req as AuthedUserRequest;
-  const quota = await computeQuota(r.user);
-  res.json({ user: publicUser(r.user), quota });
+  const user = req.user!;
+  const quota = await computeQuota(user);
+  res.json({ user: publicUser(user), quota });
 });
 
 export default router;

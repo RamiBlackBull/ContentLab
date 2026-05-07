@@ -86,13 +86,13 @@ router.use("/admin", (req, res, next) => {
 });
 
 router.get("/admin/me", async (req, res): Promise<void> => {
-  const r = req as AuthedAdminRequest;
+  const admin = req.admin!;
   res.json({
     admin: {
-      id: r.admin.id,
-      email: r.admin.email,
-      name: r.admin.name,
-      createdAt: r.admin.createdAt.toISOString(),
+      id: admin.id,
+      email: admin.email,
+      name: admin.name,
+      createdAt: admin.createdAt.toISOString(),
     },
   });
 });

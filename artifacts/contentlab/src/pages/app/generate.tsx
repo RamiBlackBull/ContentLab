@@ -4,13 +4,16 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
   useGetMe,
+  useGetSettings,
   useCreateGeneration,
   useUpdateGenerationVariations,
   ApiError,
   getListGenerationsQueryKey,
   getGetGenerationQueryKey,
   CreateGenerationBodyMode,
+  GenerationInputs,
   GenerationOutput,
+  QuotaError,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -66,6 +69,7 @@ const MODES = [
 
 export default function Generate() {
   const { data: me } = useGetMe();
+  const { data: settings } = useGetSettings();
   const createGeneration = useCreateGeneration();
   const updateGeneration = useUpdateGenerationVariations();
   const queryClient = useQueryClient();
@@ -94,8 +98,7 @@ export default function Generate() {
   });
 
   const onSubmit = (values: FormValues) => {
-    // Strip empty optional fields
-    const inputs: Record<string, string> = { topic: values.topic };
+    const inputs: GenerationInputs = { topic: values.topic };
     if (values.audience) inputs.audience = values.audience;
     if (values.platform) inputs.platform = values.platform;
     if (values.tone) inputs.tone = values.tone;
@@ -104,27 +107,33 @@ export default function Generate() {
     if (values.transcript) inputs.transcript = values.transcript;
 
     createGeneration.mutate(
-      { data: { mode, variations, inputs: inputs as any } },
+      { data: { mode, variations, inputs } },
       {
         onSuccess: (res) => {
           setGeneratedOutput(res.output);
           setGenerationId(res.id);
           queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
-          
+
           setTimeout(() => {
             resultsRef.current?.scrollIntoView({ behavior: "smooth" });
           }, 100);
         },
         onError: (err) => {
           if (err instanceof ApiError && err.status === 402) {
-            const data = err.data as any;
-            setUpgradeDialogReason(data?.reason === "trial_expired" ? "Your trial has expired." : "You have reached your daily generation limit.");
+            const data = err.data as QuotaError | undefined;
+            setUpgradeDialogReason(
+              data?.reason === "trial_expired"
+                ? "Your trial has expired."
+                : "You have reached your daily generation limit."
+            );
             setUpgradeDialogOpen(true);
           } else {
             toast({
               variant: "destructive",
               title: "Generation failed",
-              description: err.message || "An error occurred.",
+              description:
+                (err instanceof Error ? err.message : null) ||
+                "An error occurred.",
             });
           }
         },
@@ -151,7 +160,6 @@ export default function Generate() {
     }
 
     updateGeneration.mutate(
-      // @ts-ignore
       { id: generationId, data: { output: newOutput } },
       {
         onSuccess: () => {
@@ -164,7 +172,9 @@ export default function Generate() {
           toast({
             variant: "destructive",
             title: "Save failed",
-            description: err.message || "An error occurred.",
+            description:
+              (err instanceof Error ? err.message : null) ||
+              "An error occurred.",
           });
         }
       }
@@ -471,12 +481,17 @@ export default function Generate() {
             <p className="text-sm text-muted-foreground mb-6">
               Subscribe to a paid plan on the BlackBull Marketplace to unlock unlimited generations.
             </p>
-            <Button 
-              className="w-full" 
+            <Button
+              className="w-full"
               onClick={() => {
-                window.open("#", "_blank");
+                const url = settings?.marketplaceUrl;
+                if (url) {
+                  window.open(url, "_blank", "noopener,noreferrer");
+                }
                 setUpgradeDialogOpen(false);
               }}
+              disabled={!settings?.marketplaceUrl}
+              data-testid="button-marketplace"
             >
               Visit BlackBull Marketplace
             </Button>
