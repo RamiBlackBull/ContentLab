@@ -46,13 +46,50 @@ function modelForComponent(
   return s.modelAdcopy || s.model;
 }
 
+function frameworkForComponent(
+  c: "hook" | "script" | "adcopy",
+  s: Awaited<ReturnType<typeof getSettings>>,
+): string {
+  if (c === "hook") return s.frameworkHook;
+  if (c === "script") return s.frameworkScript;
+  return s.frameworkAdcopy;
+}
+
+function hotContext(
+  c: "hook" | "script" | "adcopy",
+  s: Awaited<ReturnType<typeof getSettings>>,
+): string {
+  const lines: string[] = [];
+  if (s.styleGuide?.trim()) {
+    lines.push("## BlackBull master style guide (always applies)");
+    lines.push(s.styleGuide.trim());
+    lines.push("");
+  }
+  if (s.voiceRules?.trim()) {
+    lines.push("## Voice rules (always applies)");
+    lines.push(s.voiceRules.trim());
+    lines.push("");
+  }
+  const fw = frameworkForComponent(c, s);
+  if (fw?.trim()) {
+    lines.push(`## Framework for ${c}`);
+    lines.push(fw.trim());
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
 function userPromptForComponent(
   c: "hook" | "script" | "adcopy",
   inputs: GenerationInputs,
   variations: number,
   kb: string,
+  hot: string,
 ): string {
   const lines: string[] = [];
+  if (hot) {
+    lines.push(hot);
+  }
   if (kb) {
     lines.push("## BlackBull Knowledge Base (use these as reference, do not quote verbatim)");
     lines.push(kb);
@@ -131,9 +168,18 @@ export async function generate(
     inputs.tone,
     inputs.cta,
   ].filter((s): s is string => typeof s === "string" && s.length > 0);
+  const taxonomyTags: string[] = [];
+  if (inputs.platform) taxonomyTags.push(inputs.platform);
+  if (inputs.length) taxonomyTags.push(inputs.length);
+  if (inputs.audience) taxonomyTags.push(inputs.audience);
+  if (inputs.extras) {
+    for (const v of Object.values(inputs.extras)) {
+      if (typeof v === "string" && v) taxonomyTags.push(v);
+    }
+  }
   const kb = await getKbContext({
     query: queryParts.join(" "),
-    modes: components,
+    taxonomyTags,
     semanticK: 5,
     hookBankPerTag: 2,
   });
@@ -142,7 +188,8 @@ export async function generate(
   const out: GenerationOutput = {};
   for (const c of components) {
     const sys = await getActivePrompt(c);
-    const user = userPromptForComponent(c, inputs, cap, kb);
+    const hot = hotContext(c, settings);
+    const user = userPromptForComponent(c, inputs, cap, kb, hot);
     const text = await callOnce(
       sys,
       user,

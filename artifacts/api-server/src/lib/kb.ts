@@ -218,13 +218,13 @@ function deterministicShuffle<T>(arr: T[], seed: number): T[] {
 
 export interface KbContextOptions {
   query: string;
-  modes: string[];
+  taxonomyTags: string[];
   semanticK?: number;
   hookBankPerTag?: number;
 }
 
 export async function getKbContext(opts: KbContextOptions): Promise<string> {
-  const { query, modes, semanticK = 5, hookBankPerTag = 2 } = opts;
+  const { query, taxonomyTags, semanticK = 5, hookBankPerTag = 2 } = opts;
   const sections: string[] = [];
 
   const semantic = query.trim() ? await retrieveSemantic(query, semanticK) : [];
@@ -237,12 +237,19 @@ export async function getKbContext(opts: KbContextOptions): Promise<string> {
     );
   }
 
-  const tagSamples = await sampleDiverseByTags(modes, hookBankPerTag);
+  const normalizedTags = Array.from(
+    new Set(
+      taxonomyTags
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length > 0),
+    ),
+  );
+  const tagSamples = await sampleDiverseByTags(normalizedTags, hookBankPerTag);
   const semanticEntryIds = new Set(semantic.map((s) => s.entry.id));
   const fresh = tagSamples.filter((e) => !semanticEntryIds.has(e.id));
   if (fresh.length > 0) {
     sections.push(
-      "## Tagged hook bank (diverse sample)\n" +
+      "## Tagged reference bank (matched on platform / format / niche)\n" +
         fresh
           .map((e) => `### ${e.title} (${e.type}) [tags: ${(((e.tags as unknown) as string[]) ?? []).join(", ")}]\n${e.body}`)
           .join("\n\n"),

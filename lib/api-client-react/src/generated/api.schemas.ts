@@ -262,6 +262,11 @@ export interface Settings {
   temperatureAdcopy: number;
   maxTokens: number;
   marketplaceUrl: string;
+  styleGuide: string;
+  voiceRules: string;
+  frameworkHook: string;
+  frameworkScript: string;
+  frameworkAdcopy: string;
 }
 
 export interface KbEntry {

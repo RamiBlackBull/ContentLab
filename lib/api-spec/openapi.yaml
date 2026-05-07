@@ -1060,6 +1060,11 @@ components:
         temperatureAdcopy: { type: number }
         maxTokens: { type: integer }
         marketplaceUrl: { type: string }
+        styleGuide: { type: string }
+        voiceRules: { type: string }
+        frameworkHook: { type: string }
+        frameworkScript: { type: string }
+        frameworkAdcopy: { type: string }
       required:
         [
           model,
@@ -1071,6 +1076,11 @@ components:
           temperatureAdcopy,
           maxTokens,
           marketplaceUrl,
+          styleGuide,
+          voiceRules,
+          frameworkHook,
+          frameworkScript,
+          frameworkAdcopy,
         ]
 
     KbEntry:

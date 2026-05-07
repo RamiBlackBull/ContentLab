@@ -522,6 +522,30 @@ function SettingsTab() {
           <Input type="url" value={f.marketplaceUrl} onChange={e => setForm({...f, marketplaceUrl: e.target.value})} />
         </div>
 
+        <div className="space-y-4 rounded-md border p-4">
+          <div className="text-sm font-semibold">Hot context (always prepended to every generation)</div>
+          <div className="space-y-2">
+            <Label>Master style guide</Label>
+            <Textarea rows={4} value={f.styleGuide} onChange={e => setForm({...f, styleGuide: e.target.value})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Voice rules</Label>
+            <Textarea rows={3} value={f.voiceRules} onChange={e => setForm({...f, voiceRules: e.target.value})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Hook framework</Label>
+            <Textarea rows={3} value={f.frameworkHook} onChange={e => setForm({...f, frameworkHook: e.target.value})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Script framework</Label>
+            <Textarea rows={3} value={f.frameworkScript} onChange={e => setForm({...f, frameworkScript: e.target.value})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Ad-copy framework</Label>
+            <Textarea rows={3} value={f.frameworkAdcopy} onChange={e => setForm({...f, frameworkAdcopy: e.target.value})} />
+          </div>
+        </div>
+
         <Button onClick={handleSave} disabled={updateSettings.isPending}>
           {updateSettings.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           Save Settings

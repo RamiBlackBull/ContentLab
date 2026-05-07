@@ -11,6 +11,16 @@ export const DEFAULT_SETTINGS = {
   temperatureAdcopy: 0.8,
   maxTokens: 8192,
   marketplaceUrl: "https://marketplace.blackbull.example/upgrade",
+  styleGuide:
+    "Write in the BlackBull voice: confident, direct, conversion-driven. Short sentences. No hedging. No emojis unless the brief requests them. Prefer concrete nouns and active verbs. Never use the words 'unleash', 'leverage', or 'synergy'.",
+  voiceRules:
+    "Speak to one person, not a crowd. Use second person. Mirror the creator's transcript cadence when supplied. Cut filler. Pay off every promise made in the opening line.",
+  frameworkHook:
+    "Hook framework: Pattern Interrupt → Stakes → Specific Promise. The first 7 words must create curiosity or contradiction. End on a question or cliffhanger that forces the next beat.",
+  frameworkScript:
+    "Script framework: Hook (0–3s) → Context (3–8s) → Value beats (3 max) → CTA. Each beat earns the next. Hard cuts between beats. End with a single, unambiguous action.",
+  frameworkAdcopy:
+    "Ad-copy framework: Disrupt → Identify the costly status quo → Introduce mechanism → Proof → Direct CTA. Lead with the customer's pain in their words. One offer, one CTA.",
 };
 
 export type SettingsValue = typeof DEFAULT_SETTINGS;

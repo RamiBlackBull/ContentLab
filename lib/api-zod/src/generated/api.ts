@@ -446,6 +446,11 @@ export const GetSettingsResponse = zod.object({
   temperatureAdcopy: zod.number(),
   maxTokens: zod.number(),
   marketplaceUrl: zod.string(),
+  styleGuide: zod.string(),
+  voiceRules: zod.string(),
+  frameworkHook: zod.string(),
+  frameworkScript: zod.string(),
+  frameworkAdcopy: zod.string(),
 });
 
 /**
@@ -461,6 +466,11 @@ export const UpdateSettingsBody = zod.object({
   temperatureAdcopy: zod.number(),
   maxTokens: zod.number(),
   marketplaceUrl: zod.string(),
+  styleGuide: zod.string(),
+  voiceRules: zod.string(),
+  frameworkHook: zod.string(),
+  frameworkScript: zod.string(),
+  frameworkAdcopy: zod.string(),
 });
 
 export const UpdateSettingsResponse = zod.object({
@@ -473,6 +483,11 @@ export const UpdateSettingsResponse = zod.object({
   temperatureAdcopy: zod.number(),
   maxTokens: zod.number(),
   marketplaceUrl: zod.string(),
+  styleGuide: zod.string(),
+  voiceRules: zod.string(),
+  frameworkHook: zod.string(),
+  frameworkScript: zod.string(),
+  frameworkAdcopy: zod.string(),
 });
 
 /**

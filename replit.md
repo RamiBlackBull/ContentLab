@@ -1,45 +1,42 @@
-# [Project name]
+# ContentLab by BlackBull
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A hook / script / ad-copy generator built as a lead magnet for BlackBull Marketing. Visitors get a 7-day trial with a 2-generations-per-day quota; upgrades route to the BlackBull Marketplace.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `pnpm --filter @workspace/api-server run dev` — start the API server (Express, port from `PORT`)
+- `pnpm --filter @workspace/contentlab run dev` — start the React web app
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate React Query hooks (`@workspace/api-client-react`) and Zod schemas (`@workspace/api-zod`) from `lib/api-spec/openapi.yaml`
+- `pnpm --filter @workspace/db run push` — push Drizzle schema changes (dev only)
+- `pnpm run typecheck` — full workspace typecheck
+- Required env: `DATABASE_URL`, plus the Replit-managed Anthropic integration (`@workspace/integrations-anthropic-ai`) for generation.
 
-## Stack
+## Surfaces
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- **Public landing + opt-in** (`artifacts/contentlab/src/pages/landing.tsx`) — CMS-driven copy, signup form with admin-defined extra fields.
+- **Authenticated app** (`artifacts/contentlab/src/pages/app/*`) — generate hooks/scripts/ad copy, history, edit/delete.
+- **Admin console** (`artifacts/contentlab/src/pages/admin/*`) — Settings, Prompts (versioned), KB, Forms (form-builder), Landing CMS, Users, Admins, Usage.
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- API routes: `artifacts/api-server/src/routes/{auth,user,admin,public}.ts`
+- Generation pipeline: `artifacts/api-server/src/lib/generate.ts`
+- Knowledge base + retrieval: `artifacts/api-server/src/lib/kb.ts`
+- Settings + CMS persistence: `artifacts/api-server/src/lib/settings.ts`
+- Prompt versioning: `artifacts/api-server/src/lib/prompts.ts`
+- DB schema (single source of truth): `lib/db/src/schema/*.ts`
+- API contract (single source of truth): `lib/api-spec/openapi.yaml`
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
-
-## Product
-
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Hybrid KB retrieval, no embedding API**: `lib/kb.ts` chunks every entry into `kb_chunks` (cascade-deleted with the parent), computes a TF-IDF "embedding" per chunk, and at query time scores cosine similarity for semantic retrieval *plus* a tag-diverse sample matched on **upload taxonomy** (platform / format / niche / audience derived from the request). Reindex is automatic on entry create/upload/body/title change and exposed manually via `POST /admin/kb/reindex`.
+- **Hot context layer**: every generation prepends an admin-editable master style guide, voice rules, and a per-mode framework (hook / script / ad-copy) ahead of any KB context. Lives in `Settings` and is rendered by `hotContext()` in `generate.ts`.
+- **Per-mode model + temperature**: `Settings` carries `modelHook/modelScript/modelAdcopy` and matching temperatures; `generate.ts` picks per component. A global `model` is kept as fallback for missing per-mode values.
+- **Quota / trial**: enforced in the user generation route (2/day, 7-day trial window) before calling the model. Upgrade CTA links to `settings.marketplaceUrl`.
+- **Form-builder** (`/admin/forms` + public `/forms`): admins define extra opt-in and generation fields (text/textarea/email/tel/select with options); landing and generate pages render them dynamically and post values as `formData` / `inputs.extras`. Required dynamic fields are validated client-side.
+- **Admin password model**: `POST /admin/admins/me/password` requires the current password; `POST /admin/admins/:id/password` is for resetting *another* admin (self-target is blocked with 403). Last-admin guard prevents deleting/demoting the only super-admin.
+- **KB upload** uses `multer.memoryStorage` (20 MB cap), parses `.txt/.md/.pdf/.docx` (`pdf-parse`, `mammoth`), creates the entry, then auto-reindexes.
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
-
-## Gotchas
-
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+_None recorded yet._
