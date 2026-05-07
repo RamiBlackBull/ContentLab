@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   useGetLanding,
@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { setToken } from "@/lib/auth";
+import { getToken, setToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +35,13 @@ export default function Landing() {
   const { data: landing, isLoading } = useGetLanding();
   const { data: schemas } = useGetPublicFormSchemas();
   const signup = useSignupTrial();
+  const isAuthed = Boolean(getToken());
+
+  useEffect(() => {
+    if (isAuthed) {
+      setLocation("/app");
+    }
+  }, [isAuthed, setLocation]);
 
   const [isOpen, setIsOpen] = useState(false);
   const [formData, setFormData] = useState({
