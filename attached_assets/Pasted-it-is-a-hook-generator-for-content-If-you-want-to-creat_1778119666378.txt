@@ -1,0 +1,15 @@
+it is a hook generator for content. If you want to create some content and you want some hooks, this GPT helps you create hooks, and it also helps you create the scripting for the video if you need to. You give it a bit of information, and then it also helps you create ad copy using my style of ad copy writing for writing ad copy for ads and stuff like that or posts. If you wanted to write some copy for a post, you could give it the title, like, "All right, that script you just wrote. I want to write some ad copy to suit the post as well, right?"
+In the training, it's got a knowledge base of that GPT. I've built and provided the knowledge base: 2,000 of the world's most viral hooks. I've given it all my styles of content ad copy. I've given it a lot of knowledge that it uses really well to help somebody really articulate the way they should write their copy.
+What I need is your help to create a page and the UI that we can run this off on. I prefer to be built into a model where I'm not sending people to put a custom GPT inside their ChatGPT, then I can't collect their info, and it's just the GPT. I don't really have access to these people. What I want it to change it to is to a UI that is really, really strong, and I want to use this as a lead magnet. I want them to first opt in to be able to get access to this, so they need to give us:
+- their first name
+- last name
+- email
+- phone
+- their business name if they have one
+- a little bit of info about them
+Then the next step would be like:
+- Do you want to create just a hook?
+- Do you want to create a hook in the full script?
+- Do you want to create a hook, the full script, and some content or ad copy?
+They could just do script only, or they could do just content ad copy only. They don't need to do a script if they've already got one.
+We need to make sure that we've got inside that, if they chose to write ad copy but it wasn't from a script that we built for them, we wrote for them. We would say, "Upload the transcript of the video if you have one, and we'll make you copy ad copy for that script, or tell us a little bit about what you're trying to do in this piece of content or image so that we can create you ad copy for it." Does that make sense?
