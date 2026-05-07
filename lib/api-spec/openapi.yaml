@@ -1,22 +1,22 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: ContentLab by BlackBull API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: auth
+  - name: generations
+  - name: admin
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +24,550 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /landing:
+    get:
+      operationId: getLanding
+      tags: [auth]
+      summary: Get public landing page content
+      responses:
+        "200":
+          description: Landing content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LandingContent"
+
+  /auth/signup-trial:
+    post:
+      operationId: signupTrial
+      tags: [auth]
+      summary: Opt-in lead and start a 7-day trial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupTrialBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Email already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in (validated against marketplace SSO; stubbed locally for now)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Log out current session
+      responses:
+        "204":
+          description: Logged out
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Current user + trial/subscription status
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          description: Not logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /generations:
+    get:
+      operationId: listGenerations
+      tags: [generations]
+      summary: List current user's generation history
+      responses:
+        "200":
+          description: List
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Generation"
+    post:
+      operationId: createGeneration
+      tags: [generations]
+      summary: Create a new generation (synchronous; returns full result)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGenerationBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Generation"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: Trial expired or daily quota reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotaError"
+
+  /generations/{id}:
+    get:
+      operationId: getGeneration
+      tags: [generations]
+      summary: Get a single generation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Generation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteGeneration
+      tags: [generations]
+      summary: Delete a generation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /generations/{id}/variations:
+    patch:
+      operationId: updateGenerationVariations
+      tags: [generations]
+      summary: Save edits to one or more variations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVariationsBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Generation"
+
+  /generations/quota:
+    get:
+      operationId: getQuota
+      tags: [generations]
+      summary: Trial / quota status for current user
+      responses:
+        "200":
+          description: Quota
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotaStatus"
+
+  /admin/auth/login:
+    post:
+      operationId: adminLogin
+      tags: [admin]
+      summary: Admin login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/me:
+    get:
+      operationId: adminMe
+      tags: [admin]
+      summary: Current admin
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMeResponse"
+        "401":
+          description: Not logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/admins:
+    get:
+      operationId: listAdmins
+      tags: [admin]
+      summary: List admin accounts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminAccount"
+    post:
+      operationId: createAdmin
+      tags: [admin]
+      summary: Create a new admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAdminBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAccount"
+
+  /admin/admins/{id}:
+    delete:
+      operationId: deleteAdmin
+      tags: [admin]
+      summary: Remove an admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/users:
+    get:
+      operationId: listUsers
+      tags: [admin]
+      summary: List leads / users
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserRecord"
+
+  /admin/usage:
+    get:
+      operationId: getUsageStats
+      tags: [admin]
+      summary: Aggregate usage analytics
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageStats"
+
+  /admin/prompts:
+    get:
+      operationId: listPrompts
+      tags: [admin]
+      summary: List active prompts per mode
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Prompt"
+
+  /admin/prompts/{mode}:
+    put:
+      operationId: updatePrompt
+      tags: [admin]
+      summary: Save a new version of the prompt for a mode
+      parameters:
+        - name: mode
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePromptBody"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prompt"
+
+  /admin/prompts/{mode}/test:
+    post:
+      operationId: testPrompt
+      tags: [admin]
+      summary: Run a test generation against the current prompt for a mode
+      parameters:
+        - name: mode
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestPromptBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestPromptResponse"
+
+  /admin/settings:
+    get:
+      operationId: getSettings
+      tags: [admin]
+      summary: Get model + temperature settings
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      operationId: updateSettings
+      tags: [admin]
+      summary: Update model + temperature settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Settings"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
+  /admin/landing:
+    get:
+      operationId: getAdminLanding
+      tags: [admin]
+      summary: Get landing CMS content
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LandingContent"
+    put:
+      operationId: updateLanding
+      tags: [admin]
+      summary: Update landing content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LandingContent"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LandingContent"
+
+  /admin/kb:
+    get:
+      operationId: listKb
+      tags: [admin]
+      summary: List knowledge base entries
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KbEntry"
+    post:
+      operationId: createKb
+      tags: [admin]
+      summary: Add a new knowledge base entry (paste/text)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateKbBody"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KbEntry"
+
+  /admin/kb/{id}:
+    patch:
+      operationId: updateKb
+      tags: [admin]
+      summary: Update an entry's tags or content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateKbBody"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KbEntry"
+    delete:
+      operationId: deleteKb
+      tags: [admin]
+      summary: Delete a KB entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +575,368 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    QuotaError:
+      type: object
+      properties:
+        error:
+          type: string
+        reason:
+          type: string
+          enum: [trial_expired, daily_limit, no_subscription]
+        upgradeUrl:
+          type: string
+      required: [error, reason]
+
+    LandingContent:
+      type: object
+      properties:
+        brand:
+          type: string
+        tagline:
+          type: string
+        headline:
+          type: string
+        subheadline:
+          type: string
+        ctaPrimary:
+          type: string
+        ctaSecondary:
+          type: string
+        bullets:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              body: { type: string }
+            required: [title, body]
+        testimonials:
+          type: array
+          items:
+            type: object
+            properties:
+              quote: { type: string }
+              author: { type: string }
+              role: { type: string }
+            required: [quote, author, role]
+        socialProofStat:
+          type: string
+        footerNote:
+          type: string
+      required:
+        [brand, tagline, headline, subheadline, ctaPrimary, ctaSecondary, bullets, testimonials, socialProofStat, footerNote]
+
+    SignupTrialBody:
+      type: object
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        businessName:
+          type: ["string", "null"]
+        about:
+          type: ["string", "null"]
+        password: { type: string }
+      required: [firstName, lastName, email, phone, password]
+
+    LoginBody:
+      type: object
+      properties:
+        email: { type: string }
+        password: { type: string }
+      required: [email, password]
+
+    AuthResponse:
+      type: object
+      properties:
+        token: { type: string }
+        user:
+          $ref: "#/components/schemas/UserPublic"
+      required: [token, user]
+
+    UserPublic:
+      type: object
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        businessName:
+          type: ["string", "null"]
+      required: [id, firstName, lastName, email]
+
+    MeResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/UserPublic"
+        quota:
+          $ref: "#/components/schemas/QuotaStatus"
+      required: [user, quota]
+
+    QuotaStatus:
+      type: object
+      properties:
+        trialStartedAt:
+          type: string
+          format: date-time
+        trialDaysLeft:
+          type: integer
+        generationsToday:
+          type: integer
+        dailyLimit:
+          type: integer
+        hasSubscription:
+          type: boolean
+        canGenerate:
+          type: boolean
+        blockReason:
+          type: ["string", "null"]
+          enum: [trial_expired, daily_limit, null]
+      required:
+        [trialStartedAt, trialDaysLeft, generationsToday, dailyLimit, hasSubscription, canGenerate]
+
+    GenerationInputs:
+      type: object
+      properties:
+        topic: { type: string }
+        audience:
+          type: ["string", "null"]
+        platform:
+          type: ["string", "null"]
+        tone:
+          type: ["string", "null"]
+        length:
+          type: ["string", "null"]
+        cta:
+          type: ["string", "null"]
+        transcript:
+          type: ["string", "null"]
+      required: [topic]
+
+    GenerationOutput:
+      type: object
+      properties:
+        hooks:
+          type: array
+          items: { type: string }
+        scripts:
+          type: array
+          items: { type: string }
+        adCopy:
+          type: array
+          items: { type: string }
+
+    CreateGenerationBody:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [hook, hook_script, hook_script_adcopy, script, adcopy]
+        variations:
+          type: integer
+        inputs:
+          $ref: "#/components/schemas/GenerationInputs"
+      required: [mode, variations, inputs]
+
+    UpdateVariationsBody:
+      type: object
+      properties:
+        output:
+          $ref: "#/components/schemas/GenerationOutput"
+      required: [output]
+
+    Generation:
+      type: object
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        mode: { type: string }
+        variations: { type: integer }
+        inputs:
+          $ref: "#/components/schemas/GenerationInputs"
+        output:
+          $ref: "#/components/schemas/GenerationOutput"
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, userId, mode, variations, inputs, output, createdAt]
+
+    AdminMeResponse:
+      type: object
+      properties:
+        admin:
+          $ref: "#/components/schemas/AdminAccount"
+      required: [admin]
+
+    AdminAccount:
+      type: object
+      properties:
+        id: { type: integer }
+        email: { type: string }
+        name: { type: string }
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, email, name, createdAt]
+
+    CreateAdminBody:
+      type: object
+      properties:
+        email: { type: string }
+        name: { type: string }
+        password: { type: string }
+      required: [email, name, password]
+
+    UserRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        businessName:
+          type: ["string", "null"]
+        about:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        trialStartedAt:
+          type: string
+          format: date-time
+        hasSubscription: { type: boolean }
+        generationCount: { type: integer }
+        lastGenerationAt:
+          type: ["string", "null"]
+          format: date-time
+      required:
+        [id, firstName, lastName, email, phone, createdAt, trialStartedAt, hasSubscription, generationCount]
+
+    UsageStats:
+      type: object
+      properties:
+        totalUsers: { type: integer }
+        totalGenerations: { type: integer }
+        activeTrialUsers: { type: integer }
+        subscribedUsers: { type: integer }
+        generationsLast7Days:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string }
+              count: { type: integer }
+            required: [date, count]
+        topPlatforms:
+          type: array
+          items:
+            type: object
+            properties:
+              platform: { type: string }
+              count: { type: integer }
+            required: [platform, count]
+        modeBreakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              mode: { type: string }
+              count: { type: integer }
+            required: [mode, count]
+      required:
+        [totalUsers, totalGenerations, activeTrialUsers, subscribedUsers, generationsLast7Days, topPlatforms, modeBreakdown]
+
+    Prompt:
+      type: object
+      properties:
+        id: { type: integer }
+        mode: { type: string }
+        version: { type: integer }
+        systemPrompt: { type: string }
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, mode, version, systemPrompt, updatedAt]
+
+    UpdatePromptBody:
+      type: object
+      properties:
+        systemPrompt: { type: string }
+      required: [systemPrompt]
+
+    TestPromptBody:
+      type: object
+      properties:
+        inputs:
+          $ref: "#/components/schemas/GenerationInputs"
+        variations: { type: integer }
+      required: [inputs, variations]
+
+    TestPromptResponse:
+      type: object
+      properties:
+        output:
+          $ref: "#/components/schemas/GenerationOutput"
+      required: [output]
+
+    Settings:
+      type: object
+      properties:
+        model: { type: string }
+        temperatureHook: { type: number }
+        temperatureScript: { type: number }
+        temperatureAdcopy: { type: number }
+        maxTokens: { type: integer }
+        marketplaceUrl: { type: string }
+      required: [model, temperatureHook, temperatureScript, temperatureAdcopy, maxTokens, marketplaceUrl]
+
+    KbEntry:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        title: { type: string }
+        body: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, type, title, body, tags, createdAt]
+
+    CreateKbBody:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        body: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+      required: [type, title, body, tags]
+
+    UpdateKbBody:
+      type: object
+      properties:
+        type:
+          type: ["string", "null"]
+        title:
+          type: ["string", "null"]
+        body:
+          type: ["string", "null"]
+        tags:
+          type: ["array", "null"]
+          items: { type: string }

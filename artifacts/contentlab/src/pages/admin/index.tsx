@@ -1,0 +1,893 @@
+import { useState, useMemo } from "react";
+import { useLocation } from "wouter";
+import { format } from "date-fns";
+import {
+  useGetUsageStats,
+  useListUsers,
+  useListPrompts,
+  useUpdatePrompt,
+  useTestPrompt,
+  useGetSettings,
+  useUpdateSettings,
+  useGetAdminLanding,
+  useUpdateLanding,
+  useListKb,
+  useCreateKb,
+  useUpdateKb,
+  useDeleteKb,
+  useListAdmins,
+  useCreateAdmin,
+  useDeleteAdmin,
+  getListPromptsQueryKey,
+  getGetSettingsQueryKey,
+  getGetAdminLandingQueryKey,
+  getListKbQueryKey,
+  getListAdminsQueryKey,
+} from "@workspace/api-client-react";
+import { removeAdminToken } from "@/lib/auth";
+import { useQueryClient } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { LogOut, Plus, Trash2, Download, CheckCircle2, Loader2, Edit } from "lucide-react";
+
+export default function AdminIndex() {
+  const [, setLocation] = useLocation();
+
+  const handleSignOut = () => {
+    removeAdminToken();
+    setLocation("/admin/login");
+  };
+
+  return (
+    <div className="min-h-screen bg-zinc-50 text-zinc-950 flex flex-col font-sans">
+      <header className="h-16 border-b border-zinc-200 bg-white flex items-center justify-between px-6 shrink-0 sticky top-0 z-10">
+        <span className="font-serif font-bold text-xl">ContentLab Admin</span>
+        <Button variant="ghost" size="sm" onClick={handleSignOut}>
+          <LogOut className="h-4 w-4 mr-2" />
+          Sign Out
+        </Button>
+      </header>
+
+      <main className="flex-1 p-6 max-w-[1600px] w-full mx-auto">
+        <Tabs defaultValue="overview" className="space-y-6">
+          <TabsList className="bg-zinc-100 border border-zinc-200 p-1">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="leads">Leads & Users</TabsTrigger>
+            <TabsTrigger value="prompts">Prompts</TabsTrigger>
+            <TabsTrigger value="settings">Settings</TabsTrigger>
+            <TabsTrigger value="landing">Landing Page</TabsTrigger>
+            <TabsTrigger value="kb">Knowledge Base</TabsTrigger>
+            <TabsTrigger value="admins">Admins</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview"><OverviewTab /></TabsContent>
+          <TabsContent value="leads"><LeadsTab /></TabsContent>
+          <TabsContent value="prompts"><PromptsTab /></TabsContent>
+          <TabsContent value="settings"><SettingsTab /></TabsContent>
+          <TabsContent value="landing"><LandingTab /></TabsContent>
+          <TabsContent value="kb"><KbTab /></TabsContent>
+          <TabsContent value="admins"><AdminsTab /></TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Tabs Components
+// ---------------------------------------------------------------------------
+
+function OverviewTab() {
+  const { data: stats, isLoading } = useGetUsageStats();
+
+  if (isLoading) return <div className="animate-pulse flex gap-4"><div className="h-32 bg-zinc-200 rounded w-full"></div></div>;
+  if (!stats) return null;
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Total Users</CardTitle></CardHeader>
+          <CardContent><div className="text-3xl font-bold">{stats.totalUsers}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Total Generations</CardTitle></CardHeader>
+          <CardContent><div className="text-3xl font-bold">{stats.totalGenerations}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Active Trials</CardTitle></CardHeader>
+          <CardContent><div className="text-3xl font-bold">{stats.activeTrialUsers}</div></CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Subscribed</CardTitle></CardHeader>
+          <CardContent><div className="text-3xl font-bold">{stats.subscribedUsers}</div></CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader><CardTitle>Generations (Last 7 Days)</CardTitle></CardHeader>
+          <CardContent className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={stats.generationsLast7Days}>
+                <XAxis dataKey="date" fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis fontSize={12} tickLine={false} axisLine={false} />
+                <Tooltip />
+                <Line type="monotone" dataKey="count" stroke="#18181b" strokeWidth={2} dot={{ r: 4 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-6 flex flex-col">
+          <Card className="flex-1">
+            <CardHeader><CardTitle>Top Platforms</CardTitle></CardHeader>
+            <CardContent className="h-40">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats.topPlatforms} layout="vertical">
+                  <XAxis type="number" hide />
+                  <YAxis dataKey="platform" type="category" width={100} fontSize={12} tickLine={false} axisLine={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#18181b" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+          
+          <Card className="flex-1">
+            <CardHeader><CardTitle>Mode Breakdown</CardTitle></CardHeader>
+            <CardContent className="h-40">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats.modeBreakdown} layout="vertical">
+                  <XAxis type="number" hide />
+                  <YAxis dataKey="mode" type="category" width={100} fontSize={12} tickLine={false} axisLine={false} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#71717a" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeadsTab() {
+  const { data: users, isLoading } = useListUsers();
+  const [search, setSearch] = useState("");
+
+  const filtered = useMemo(() => {
+    if (!users) return [];
+    if (!search) return users;
+    const lower = search.toLowerCase();
+    return users.filter(u => 
+      u.firstName.toLowerCase().includes(lower) || 
+      u.lastName.toLowerCase().includes(lower) || 
+      u.email.toLowerCase().includes(lower) || 
+      (u.businessName && u.businessName.toLowerCase().includes(lower))
+    );
+  }, [users, search]);
+
+  const handleDownload = () => {
+    if (!filtered.length) return;
+    
+    const headers = ["ID", "Name", "Email", "Phone", "Business", "Signed Up", "Generations", "Subscribed"];
+    const rows = filtered.map(u => [
+      u.id,
+      `"${u.firstName} ${u.lastName}"`,
+      `"${u.email}"`,
+      `"${u.phone}"`,
+      `"${u.businessName || ''}"`,
+      `"${u.createdAt}"`,
+      u.generationCount,
+      u.hasSubscription
+    ]);
+
+    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.setAttribute("download", `leads-${format(new Date(), "yyyy-MM-dd")}.csv`);
+    a.click();
+  };
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4 border-b">
+        <div className="flex items-center gap-4 flex-1">
+          <CardTitle>Users & Leads</CardTitle>
+          <Input 
+            placeholder="Search name, email, business..." 
+            value={search} 
+            onChange={e => setSearch(e.target.value)} 
+            className="max-w-sm ml-4"
+          />
+        </div>
+        <Button onClick={handleDownload} variant="outline" data-testid="button-download-csv">
+          <Download className="mr-2 h-4 w-4" /> Download CSV
+        </Button>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Email / Phone</TableHead>
+                <TableHead>Business</TableHead>
+                <TableHead>Joined</TableHead>
+                <TableHead>Usage</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow><TableCell colSpan={6} className="text-center py-8">Loading...</TableCell></TableRow>
+              ) : filtered.length === 0 ? (
+                <TableRow><TableCell colSpan={6} className="text-center py-8">No users found</TableCell></TableRow>
+              ) : (
+                filtered.map(user => (
+                  <TableRow key={user.id} data-testid={`row-lead-${user.id}`}>
+                    <TableCell className="font-medium">{user.firstName} {user.lastName}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span>{user.email}</span>
+                        <span className="text-xs text-zinc-500">{user.phone}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>{user.businessName || "-"}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col text-sm">
+                        <span>{format(new Date(user.createdAt), "MMM d, yyyy")}</span>
+                        <span className="text-xs text-zinc-500">Trial: {format(new Date(user.trialStartedAt), "MMM d")}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col text-sm">
+                        <span>{user.generationCount} gens</span>
+                        {user.lastGenerationAt && <span className="text-xs text-zinc-500">Last: {format(new Date(user.lastGenerationAt), "MMM d")}</span>}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {user.hasSubscription ? (
+                        <Badge className="bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 border-emerald-200">Pro</Badge>
+                      ) : (
+                        <Badge variant="secondary">Trial</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PromptsTab() {
+  const { data: prompts } = useListPrompts();
+  const updatePrompt = useUpdatePrompt();
+  const testPrompt = useTestPrompt();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [mode, setMode] = useState("hook");
+  const [promptText, setPromptText] = useState("");
+  
+  // Test state
+  const [testTopic, setTestTopic] = useState("AI in Marketing");
+  const [testVars, setTestVars] = useState(1);
+  const [testResult, setTestResult] = useState<any>(null);
+
+  // Sync text when mode changes or data loads
+  useMemo(() => {
+    if (prompts) {
+      const p = prompts.find(x => x.mode === mode);
+      if (p) setPromptText(p.systemPrompt);
+    }
+  }, [prompts, mode]);
+
+  const handleSave = () => {
+    updatePrompt.mutate(
+      // @ts-ignore
+      { mode, data: { systemPrompt: promptText } },
+      {
+        onSuccess: () => {
+          toast({ title: "Prompt updated" });
+          queryClient.invalidateQueries({ queryKey: getListPromptsQueryKey() });
+        },
+        onError: () => toast({ variant: "destructive", title: "Save failed" })
+      }
+    );
+  };
+
+  const handleTest = () => {
+    setTestResult(null);
+    testPrompt.mutate(
+      // @ts-ignore
+      { mode, data: { inputs: { topic: testTopic }, variations: testVars } },
+      {
+        onSuccess: (res) => {
+          setTestResult(res.output);
+        },
+        onError: (err) => toast({ variant: "destructive", title: "Test failed", description: (err as any).message })
+      }
+    );
+  };
+
+  return (
+    <div className="grid lg:grid-cols-2 gap-6 items-start">
+      <Card>
+        <CardHeader>
+          <CardTitle>System Prompts</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Component Mode</Label>
+            <Select value={mode} onValueChange={setMode}>
+              <SelectTrigger data-testid="select-mode">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="hook">Hook</SelectItem>
+                <SelectItem value="script">Script</SelectItem>
+                <SelectItem value="adcopy">Ad Copy</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <div className="flex justify-between items-center">
+              <Label>System Prompt Template</Label>
+              <span className="text-xs text-zinc-500">Variables like {'{{inputs}}'} are replaced at runtime</span>
+            </div>
+            <Textarea 
+              value={promptText} 
+              onChange={e => setPromptText(e.target.value)} 
+              className="h-[400px] font-mono text-sm leading-relaxed" 
+              data-testid="textarea-prompt"
+            />
+          </div>
+          <Button onClick={handleSave} disabled={updatePrompt.isPending} data-testid="button-save-prompt">
+            {updatePrompt.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save New Version
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Test Sandbox</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Test Topic</Label>
+            <Input value={testTopic} onChange={e => setTestTopic(e.target.value)} />
+          </div>
+          <div className="space-y-4">
+            <Label>Variations ({testVars})</Label>
+            <Slider min={1} max={3} step={1} value={[testVars]} onValueChange={v => setTestVars(v[0])} />
+          </div>
+          <Button variant="secondary" onClick={handleTest} disabled={testPrompt.isPending} data-testid="button-test-prompt">
+            {testPrompt.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Run Test
+          </Button>
+
+          {testResult && (
+            <div className="mt-6 space-y-2">
+              <Label>Result Output</Label>
+              <div className="bg-zinc-950 text-zinc-50 p-4 rounded-md overflow-x-auto text-sm font-mono whitespace-pre-wrap">
+                {JSON.stringify(testResult, null, 2)}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SettingsTab() {
+  const { data: settings } = useGetSettings();
+  const updateSettings = useUpdateSettings();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [form, setForm] = useState<any>(null);
+
+  useMemo(() => {
+    if (settings && !form) setForm(settings);
+  }, [settings, form]);
+
+  if (!form) return null;
+
+  const handleSave = () => {
+    updateSettings.mutate(
+      { data: form },
+      {
+        onSuccess: () => {
+          toast({ title: "Settings saved" });
+          queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
+        },
+        onError: () => toast({ variant: "destructive", title: "Save failed" })
+      }
+    );
+  };
+
+  return (
+    <Card className="max-w-2xl">
+      <CardHeader>
+        <CardTitle>Global Settings</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <div className="space-y-2">
+          <Label>LLM Model</Label>
+          <Select value={form.model} onValueChange={v => setForm({...form, model: v})}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="claude-3-5-sonnet-latest">claude-3-5-sonnet-latest</SelectItem>
+              <SelectItem value="claude-3-5-haiku-latest">claude-3-5-haiku-latest</SelectItem>
+              <SelectItem value="claude-3-opus-latest">claude-3-opus-latest</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-4">
+          <Label>Hook Temperature ({form.temperatureHook})</Label>
+          <Slider min={0} max={1} step={0.05} value={[form.temperatureHook]} onValueChange={v => setForm({...form, temperatureHook: v[0]})} />
+        </div>
+
+        <div className="space-y-4">
+          <Label>Script Temperature ({form.temperatureScript})</Label>
+          <Slider min={0} max={1} step={0.05} value={[form.temperatureScript]} onValueChange={v => setForm({...form, temperatureScript: v[0]})} />
+        </div>
+
+        <div className="space-y-4">
+          <Label>Ad Copy Temperature ({form.temperatureAdcopy})</Label>
+          <Slider min={0} max={1} step={0.05} value={[form.temperatureAdcopy]} onValueChange={v => setForm({...form, temperatureAdcopy: v[0]})} />
+        </div>
+
+        <div className="space-y-2">
+          <Label>Max Output Tokens</Label>
+          <Input type="number" value={form.maxTokens} onChange={e => setForm({...form, maxTokens: parseInt(e.target.value) || 0})} />
+        </div>
+
+        <div className="space-y-2">
+          <Label>Marketplace URL (For upgrades)</Label>
+          <Input type="url" value={form.marketplaceUrl} onChange={e => setForm({...form, marketplaceUrl: e.target.value})} />
+        </div>
+
+        <Button onClick={handleSave} disabled={updateSettings.isPending}>
+          {updateSettings.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Save Settings
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+function LandingTab() {
+  const { data: landing } = useGetAdminLanding();
+  const updateLanding = useUpdateLanding();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [form, setForm] = useState<any>(null);
+
+  useMemo(() => {
+    if (landing && !form) setForm(landing);
+  }, [landing, form]);
+
+  if (!form) return null;
+
+  const handleSave = () => {
+    updateLanding.mutate(
+      { data: form },
+      {
+        onSuccess: () => {
+          toast({ title: "Landing page updated" });
+          queryClient.invalidateQueries({ queryKey: getGetAdminLandingQueryKey() });
+        },
+        onError: () => toast({ variant: "destructive", title: "Save failed" })
+      }
+    );
+  };
+
+  const updateBullet = (idx: number, key: string, val: string) => {
+    const arr = [...form.bullets];
+    arr[idx][key] = val;
+    setForm({ ...form, bullets: arr });
+  };
+
+  const removeBullet = (idx: number) => {
+    const arr = [...form.bullets];
+    arr.splice(idx, 1);
+    setForm({ ...form, bullets: arr });
+  };
+
+  const addBullet = () => {
+    setForm({ ...form, bullets: [...form.bullets, { title: "New Feature", body: "Feature description." }] });
+  };
+
+  const updateTestimonial = (idx: number, key: string, val: string) => {
+    const arr = [...form.testimonials];
+    arr[idx][key] = val;
+    setForm({ ...form, testimonials: arr });
+  };
+
+  const removeTestimonial = (idx: number) => {
+    const arr = [...form.testimonials];
+    arr.splice(idx, 1);
+    setForm({ ...form, testimonials: arr });
+  };
+
+  const addTestimonial = () => {
+    setForm({ ...form, testimonials: [...form.testimonials, { quote: "Amazing tool", author: "Jane Doe", role: "Creator" }] });
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <Card>
+        <CardHeader>
+          <CardTitle>Hero Section</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2"><Label>Brand Name</Label><Input value={form.brand} onChange={e => setForm({...form, brand: e.target.value})} /></div>
+            <div className="space-y-2"><Label>Tagline</Label><Input value={form.tagline} onChange={e => setForm({...form, tagline: e.target.value})} /></div>
+          </div>
+          <div className="space-y-2"><Label>Headline</Label><Input value={form.headline} onChange={e => setForm({...form, headline: e.target.value})} /></div>
+          <div className="space-y-2"><Label>Subheadline</Label><Textarea value={form.subheadline} onChange={e => setForm({...form, subheadline: e.target.value})} /></div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2"><Label>Primary CTA</Label><Input value={form.ctaPrimary} onChange={e => setForm({...form, ctaPrimary: e.target.value})} /></div>
+            <div className="space-y-2"><Label>Secondary CTA</Label><Input value={form.ctaSecondary} onChange={e => setForm({...form, ctaSecondary: e.target.value})} /></div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Features (Bullets)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {form.bullets.map((b: any, i: number) => (
+            <div key={i} className="p-4 border rounded-md relative group space-y-4">
+              <Button variant="ghost" size="icon" className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive" onClick={() => removeBullet(i)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+              <div className="space-y-2"><Label>Title</Label><Input value={b.title} onChange={e => updateBullet(i, "title", e.target.value)} /></div>
+              <div className="space-y-2"><Label>Body</Label><Textarea value={b.body} onChange={e => updateBullet(i, "body", e.target.value)} /></div>
+            </div>
+          ))}
+          <Button variant="outline" onClick={addBullet}><Plus className="h-4 w-4 mr-2" /> Add Feature</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Testimonials</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {form.testimonials.map((t: any, i: number) => (
+            <div key={i} className="p-4 border rounded-md relative group space-y-4">
+              <Button variant="ghost" size="icon" className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive" onClick={() => removeTestimonial(i)}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+              <div className="space-y-2"><Label>Quote</Label><Textarea value={t.quote} onChange={e => updateTestimonial(i, "quote", e.target.value)} /></div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2"><Label>Author</Label><Input value={t.author} onChange={e => updateTestimonial(i, "author", e.target.value)} /></div>
+                <div className="space-y-2"><Label>Role</Label><Input value={t.role} onChange={e => updateTestimonial(i, "role", e.target.value)} /></div>
+              </div>
+            </div>
+          ))}
+          <Button variant="outline" onClick={addTestimonial}><Plus className="h-4 w-4 mr-2" /> Add Testimonial</Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Footer & Extras</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2"><Label>Social Proof Stat</Label><Input value={form.socialProofStat} onChange={e => setForm({...form, socialProofStat: e.target.value})} /></div>
+          <div className="space-y-2"><Label>Footer Note</Label><Input value={form.footerNote} onChange={e => setForm({...form, footerNote: e.target.value})} /></div>
+        </CardContent>
+      </Card>
+
+      <div className="sticky bottom-6 flex justify-end">
+        <Button size="lg" onClick={handleSave} disabled={updateLanding.isPending} className="shadow-lg">
+          {updateLanding.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Publish Landing Page
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function KbTab() {
+  const { data: kbItems } = useListKb();
+  const createKb = useCreateKb();
+  const updateKb = useUpdateKb();
+  const deleteKb = useDeleteKb();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState({ type: "hook_bank", title: "", body: "", tags: "" });
+
+  const handleOpenNew = () => {
+    setEditingId(null);
+    setForm({ type: "hook_bank", title: "", body: "", tags: "" });
+    setDialogOpen(true);
+  };
+
+  const handleOpenEdit = (item: any) => {
+    setEditingId(item.id);
+    setForm({ type: item.type, title: item.title, body: item.body, tags: item.tags.join(", ") });
+    setDialogOpen(true);
+  };
+
+  const handleSave = () => {
+    const payload = {
+      type: form.type,
+      title: form.title,
+      body: form.body,
+      tags: form.tags.split(",").map(t => t.trim()).filter(Boolean)
+    };
+
+    if (editingId) {
+      updateKb.mutate(
+        // @ts-ignore
+        { id: editingId, data: payload },
+        {
+          onSuccess: () => {
+            toast({ title: "Entry updated" });
+            queryClient.invalidateQueries({ queryKey: getListKbQueryKey() });
+            setDialogOpen(false);
+          },
+          onError: () => toast({ variant: "destructive", title: "Update failed" })
+        }
+      );
+    } else {
+      createKb.mutate(
+        { data: payload },
+        {
+          onSuccess: () => {
+            toast({ title: "Entry created" });
+            queryClient.invalidateQueries({ queryKey: getListKbQueryKey() });
+            setDialogOpen(false);
+          },
+          onError: () => toast({ variant: "destructive", title: "Creation failed" })
+        }
+      );
+    }
+  };
+
+  const handleDelete = (id: number) => {
+    deleteKb.mutate(
+      // @ts-ignore
+      { id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListKbQueryKey() });
+          toast({ title: "Entry deleted" });
+        }
+      }
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-xl font-bold">Knowledge Base</h2>
+          <p className="text-muted-foreground text-sm">System context used automatically by the LLM based on tag matching.</p>
+        </div>
+        <Button onClick={handleOpenNew}><Plus className="mr-2 h-4 w-4" /> Add Entry</Button>
+      </div>
+
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {kbItems?.map(item => (
+          <Card key={item.id} className="flex flex-col">
+            <CardHeader className="pb-2">
+              <div className="flex justify-between items-start mb-2">
+                <Badge variant="secondary" className="capitalize">{item.type.replace(/_/g, " ")}</Badge>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleOpenEdit(item)}><Edit className="h-4 w-4" /></Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Entry?</AlertDialogTitle>
+                        <AlertDialogDescription>This will remove the context from future generations.</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleDelete(item.id)} className="bg-destructive text-destructive-foreground">Delete</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+              <CardTitle className="text-lg">{item.title}</CardTitle>
+            </CardHeader>
+            <CardContent className="flex-1">
+              <p className="text-sm text-zinc-500 line-clamp-4">{item.body}</p>
+            </CardContent>
+            <div className="px-6 pb-4 flex flex-wrap gap-1">
+              {item.tags.map((t: string) => <Badge key={t} variant="outline" className="text-xs text-zinc-400">{t}</Badge>)}
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingId ? "Edit" : "New"} Knowledge Base Entry</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Type</Label>
+                <Select value={form.type} onValueChange={v => setForm({...form, type: v})}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="hook_bank">Hook Bank</SelectItem>
+                    <SelectItem value="style_guide">Style Guide</SelectItem>
+                    <SelectItem value="ad_copy_template">Ad Copy Template</SelectItem>
+                    <SelectItem value="script_framework">Script Framework</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Title</Label>
+                <Input value={form.title} onChange={e => setForm({...form, title: e.target.value})} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Tags (comma separated)</Label>
+              <Input value={form.tags} onChange={e => setForm({...form, tags: e.target.value})} placeholder="e.g. hook, real estate, direct" />
+              <p className="text-xs text-zinc-500">Tags must include 'hook', 'script', or 'adcopy' to be picked up by generation hot-context.</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Content Body</Label>
+              <Textarea value={form.body} onChange={e => setForm({...form, body: e.target.value})} className="h-64 font-mono text-sm" />
+            </div>
+            <div className="flex justify-end gap-2 pt-4">
+              <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
+              <Button onClick={handleSave} disabled={createKb.isPending || updateKb.isPending}>
+                Save Entry
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function AdminsTab() {
+  const { data: admins } = useListAdmins();
+  const createAdmin = useCreateAdmin();
+  const deleteAdmin = useDeleteAdmin();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+
+  const handleCreate = () => {
+    createAdmin.mutate(
+      { data: form },
+      {
+        onSuccess: () => {
+          toast({ title: "Admin created" });
+          queryClient.invalidateQueries({ queryKey: getListAdminsQueryKey() });
+          setDialogOpen(false);
+          setForm({ name: "", email: "", password: "" });
+        },
+        onError: () => toast({ variant: "destructive", title: "Creation failed" })
+      }
+    );
+  };
+
+  const handleDelete = (id: number) => {
+    deleteAdmin.mutate(
+      // @ts-ignore
+      { id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListAdminsQueryKey() });
+          toast({ title: "Admin deleted" });
+        }
+      }
+    );
+  };
+
+  return (
+    <Card className="max-w-4xl">
+      <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
+        <CardTitle>System Administrators</CardTitle>
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+          <DialogTrigger asChild>
+            <Button size="sm"><Plus className="h-4 w-4 mr-2" /> Add Admin</Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create Admin Account</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 mt-4">
+              <div className="space-y-2"><Label>Name</Label><Input value={form.name} onChange={e => setForm({...form, name: e.target.value})} /></div>
+              <div className="space-y-2"><Label>Email</Label><Input type="email" value={form.email} onChange={e => setForm({...form, email: e.target.value})} /></div>
+              <div className="space-y-2"><Label>Initial Password</Label><Input type="password" value={form.password} onChange={e => setForm({...form, password: e.target.value})} /></div>
+              <Button onClick={handleCreate} className="w-full" disabled={createAdmin.isPending}>
+                {createAdmin.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Create Account
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </CardHeader>
+      <CardContent className="p-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Added</TableHead>
+              <TableHead className="w-[100px]"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {admins?.map(admin => (
+              <TableRow key={admin.id}>
+                <TableCell className="font-medium">{admin.name}</TableCell>
+                <TableCell>{admin.email}</TableCell>
+                <TableCell>{format(new Date(admin.createdAt), "MMM d, yyyy")}</TableCell>
+                <TableCell>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Remove Admin?</AlertDialogTitle>
+                        <AlertDialogDescription>They will lose access immediately.</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleDelete(admin.id)} className="bg-destructive text-destructive-foreground">Remove</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}

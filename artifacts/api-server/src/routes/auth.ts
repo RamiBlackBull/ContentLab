@@ -1,0 +1,96 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import { db, usersTable } from "@workspace/db";
+import {
+  SignupTrialBody,
+  LoginBody,
+} from "@workspace/api-zod";
+import {
+  createUserSession,
+  destroySession,
+  hashPassword,
+  publicUser,
+  requireUser,
+  type AuthedUserRequest,
+  verifyPassword,
+} from "../lib/auth";
+import { computeQuota } from "../lib/quota";
+import { getLanding } from "../lib/settings";
+
+const router: IRouter = Router();
+
+router.get("/landing", async (_req, res): Promise<void> => {
+  const landing = await getLanding();
+  res.json(landing);
+});
+
+router.post("/auth/signup-trial", async (req, res): Promise<void> => {
+  const parsed = SignupTrialBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const data = parsed.data;
+  const [existing] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, data.email.toLowerCase()));
+  if (existing) {
+    res.status(409).json({ error: "Email already in use" });
+    return;
+  }
+  const passwordHash = await hashPassword(data.password);
+  const [created] = await db
+    .insert(usersTable)
+    .values({
+      email: data.email.toLowerCase(),
+      passwordHash,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      phone: data.phone,
+      businessName: data.businessName ?? null,
+      about: data.about ?? null,
+    })
+    .returning();
+  const token = await createUserSession(created!.id);
+  res.status(201).json({ token, user: publicUser(created!) });
+});
+
+router.post("/auth/login", async (req, res): Promise<void> => {
+  const parsed = LoginBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, parsed.data.email.toLowerCase()));
+  if (!user) {
+    res.status(401).json({ error: "Invalid credentials" });
+    return;
+  }
+  const ok = await verifyPassword(parsed.data.password, user.passwordHash);
+  if (!ok) {
+    res.status(401).json({ error: "Invalid credentials" });
+    return;
+  }
+  const token = await createUserSession(user.id);
+  res.json({ token, user: publicUser(user) });
+});
+
+router.post("/auth/logout", async (req, res): Promise<void> => {
+  const auth = req.headers.authorization;
+  if (auth?.startsWith("Bearer ")) {
+    await destroySession(auth.slice(7));
+  }
+  res.sendStatus(204);
+});
+
+router.get("/auth/me", requireUser, async (req, res): Promise<void> => {
+  const r = req as AuthedUserRequest;
+  const quota = await computeQuota(r.user);
+  res.json({ user: publicUser(r.user), quota });
+});
+
+export default router;

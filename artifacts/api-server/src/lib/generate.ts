@@ -1,0 +1,138 @@
+import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { getSettings } from "./settings";
+import { getActivePrompt, getKbHotContext } from "./prompts";
+
+export interface GenerationInputs {
+  topic: string;
+  audience?: string | null;
+  platform?: string | null;
+  tone?: string | null;
+  length?: string | null;
+  cta?: string | null;
+  transcript?: string | null;
+}
+
+export interface GenerationOutput {
+  hooks?: string[];
+  scripts?: string[];
+  adCopy?: string[];
+}
+
+export const MODE_COMPONENTS: Record<string, Array<"hook" | "script" | "adcopy">> = {
+  hook: ["hook"],
+  script: ["script"],
+  adcopy: ["adcopy"],
+  hook_script: ["hook", "script"],
+  hook_script_adcopy: ["hook", "script", "adcopy"],
+};
+
+function tempForComponent(
+  c: "hook" | "script" | "adcopy",
+  s: Awaited<ReturnType<typeof getSettings>>,
+): number {
+  if (c === "hook") return s.temperatureHook;
+  if (c === "script") return s.temperatureScript;
+  return s.temperatureAdcopy;
+}
+
+function userPromptForComponent(
+  c: "hook" | "script" | "adcopy",
+  inputs: GenerationInputs,
+  variations: number,
+  kb: string,
+): string {
+  const lines: string[] = [];
+  if (kb) {
+    lines.push("## BlackBull Knowledge Base (use these as reference, do not quote verbatim)");
+    lines.push(kb);
+    lines.push("");
+  }
+  lines.push("## Brief");
+  lines.push(`- Topic: ${inputs.topic}`);
+  if (inputs.audience) lines.push(`- Audience: ${inputs.audience}`);
+  if (inputs.platform) lines.push(`- Platform: ${inputs.platform}`);
+  if (inputs.tone) lines.push(`- Tone: ${inputs.tone}`);
+  if (inputs.length) lines.push(`- Desired length: ${inputs.length}`);
+  if (inputs.cta) lines.push(`- CTA: ${inputs.cta}`);
+  if (inputs.transcript) {
+    lines.push("");
+    lines.push("## Creator transcript / voice sample");
+    lines.push(inputs.transcript);
+  }
+  lines.push("");
+  if (c === "hook") {
+    lines.push(`Generate exactly ${variations} distinct hook variations. Reply with JSON ONLY: {"hooks":[...]}`);
+  } else if (c === "script") {
+    lines.push(`Generate exactly ${variations} distinct script variations. Reply with JSON ONLY: {"scripts":[...]}`);
+  } else {
+    lines.push(`Generate exactly ${variations} distinct ad copy variations. Reply with JSON ONLY: {"adCopy":[...]}`);
+  }
+  return lines.join("\n");
+}
+
+function extractJson(text: string): unknown {
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const candidate = fence ? fence[1]! : text;
+  const start = candidate.indexOf("{");
+  const end = candidate.lastIndexOf("}");
+  if (start === -1 || end === -1) {
+    throw new Error("Model did not return JSON");
+  }
+  const json = candidate.slice(start, end + 1);
+  return JSON.parse(json);
+}
+
+async function callOnce(
+  systemPrompt: string,
+  userPrompt: string,
+  model: string,
+  temperature: number,
+  maxTokens: number,
+): Promise<string> {
+  const message = await anthropic.messages.create({
+    model,
+    max_tokens: maxTokens,
+    temperature,
+    system: systemPrompt,
+    messages: [{ role: "user", content: userPrompt }],
+  });
+  const block = message.content[0];
+  if (!block || block.type !== "text") return "";
+  return block.text;
+}
+
+export async function generate(
+  mode: string,
+  inputs: GenerationInputs,
+  variations: number,
+): Promise<GenerationOutput> {
+  const settings = await getSettings();
+  const components = MODE_COMPONENTS[mode] ?? ["hook"];
+  const kb = await getKbHotContext(components);
+  const cap = Math.min(Math.max(1, variations), 5);
+
+  const out: GenerationOutput = {};
+  for (const c of components) {
+    const sys = await getActivePrompt(c);
+    const user = userPromptForComponent(c, inputs, cap, kb);
+    const text = await callOnce(
+      sys,
+      user,
+      settings.model,
+      tempForComponent(c, settings),
+      settings.maxTokens,
+    );
+    const parsed = extractJson(text) as Record<string, unknown>;
+    if (c === "hook") {
+      const arr = Array.isArray(parsed["hooks"]) ? (parsed["hooks"] as string[]) : [];
+      out.hooks = arr.slice(0, cap).map(String);
+    } else if (c === "script") {
+      const arr = Array.isArray(parsed["scripts"]) ? (parsed["scripts"] as string[]) : [];
+      out.scripts = arr.slice(0, cap).map(String);
+    } else {
+      const arr = Array.isArray(parsed["adCopy"]) ? (parsed["adCopy"] as string[]) : [];
+      out.adCopy = arr.slice(0, cap).map(String);
+    }
+  }
+  return out;
+}
