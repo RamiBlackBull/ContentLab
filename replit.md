@@ -29,11 +29,11 @@ A hook / script / ad-copy generator built as a lead magnet for BlackBull Marketi
 
 ## First-admin bootstrap
 
-On startup, `lib/bootstrap.ts` checks the `admins` table; if empty it auto-creates one super-admin from env (with safe defaults so a fresh deployment never locks itself out of `/admin/login`):
+On startup, `lib/bootstrap.ts` checks the `admins` table and seeds the first admin if it is empty.
 
-- `BOOTSTRAP_ADMIN_EMAIL` (default `admin@blackbull.local`)
-- `BOOTSTRAP_ADMIN_PASSWORD` (default `changeme-on-first-login` — **change immediately**)
-- `BOOTSTRAP_ADMIN_NAME` (default `BlackBull Admin`)
+- **Production (`NODE_ENV=production`)**: requires `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` (≥ 12 chars). If either is missing or the password is too short, bootstrap is **skipped with a loud error log** — no default credentials are ever created. Seed the table manually or set both env vars and restart.
+- **Development**: if `BOOTSTRAP_ADMIN_PASSWORD` is unset, a random URL-safe password is generated and printed once to the dev logs. `BOOTSTRAP_ADMIN_EMAIL` defaults to `admin@blackbull.local`.
+- `BOOTSTRAP_ADMIN_NAME` (optional, defaults to `BlackBull Admin`).
 
 Once one admin exists, the bootstrap is a no-op. Use the admin console to add/remove additional admins.
 
