@@ -405,7 +405,18 @@ export default function Generate() {
 
       {generatedOutput && (
         <div ref={resultsRef} className="space-y-6 pt-8">
-          <h2 className="text-2xl font-serif font-bold">Results</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-serif font-bold">Results</h2>
+            <Button
+              variant="outline"
+              onClick={form.handleSubmit(onSubmit)}
+              disabled={createGeneration.isPending || !canGenerate}
+              data-testid="button-regenerate"
+            >
+              {createGeneration.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Regenerate
+            </Button>
+          </div>
           <div className="grid md:grid-cols-1 lg:grid-cols-3 gap-6 items-start">
             
             {generatedOutput.hooks && generatedOutput.hooks.length > 0 && (
