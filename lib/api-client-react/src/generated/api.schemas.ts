@@ -104,6 +104,7 @@ export interface QuotaStatus {
   canGenerate: boolean;
   /** @nullable */
   blockReason?: QuotaStatusBlockReason;
+  upgradeUrl: string;
 }
 
 export interface MeResponse {

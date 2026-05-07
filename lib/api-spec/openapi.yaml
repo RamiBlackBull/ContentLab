@@ -703,8 +703,10 @@ components:
         blockReason:
           type: ["string", "null"]
           enum: [trial_expired, daily_limit, null]
+        upgradeUrl:
+          type: string
       required:
-        [trialStartedAt, trialDaysLeft, generationsToday, dailyLimit, hasSubscription, canGenerate]
+        [trialStartedAt, trialDaysLeft, generationsToday, dailyLimit, hasSubscription, canGenerate, upgradeUrl]
 
     GenerationInputs:
       type: object

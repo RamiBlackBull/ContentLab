@@ -98,6 +98,7 @@ export const GetMeResponse = zod.object({
         zod.literal(null),
       ])
       .nullish(),
+    upgradeUrl: zod.string(),
   }),
 });
 
@@ -240,6 +241,7 @@ export const GetQuotaResponse = zod.object({
       zod.literal(null),
     ])
     .nullish(),
+  upgradeUrl: zod.string(),
 });
 
 /**

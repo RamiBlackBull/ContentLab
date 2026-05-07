@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
   useGetMe,
-  useGetSettings,
   useCreateGeneration,
   useUpdateGenerationVariations,
   ApiError,
@@ -69,7 +68,6 @@ const MODES = [
 
 export default function Generate() {
   const { data: me } = useGetMe();
-  const { data: settings } = useGetSettings();
   const createGeneration = useCreateGeneration();
   const updateGeneration = useUpdateGenerationVariations();
   const queryClient = useQueryClient();
@@ -495,13 +493,13 @@ export default function Generate() {
             <Button
               className="w-full"
               onClick={() => {
-                const url = settings?.marketplaceUrl;
+                const url = me?.quota?.upgradeUrl;
                 if (url) {
                   window.open(url, "_blank", "noopener,noreferrer");
                 }
                 setUpgradeDialogOpen(false);
               }}
-              disabled={!settings?.marketplaceUrl}
+              disabled={!me?.quota?.upgradeUrl}
               data-testid="button-marketplace"
             >
               Visit BlackBull Marketplace

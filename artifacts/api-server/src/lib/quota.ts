@@ -1,6 +1,7 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db, generationsTable } from "@workspace/db";
 import type { User } from "@workspace/db";
+import { getSettings } from "./settings";
 
 export const TRIAL_DAYS = 7;
 export const DAILY_LIMIT = 2;
@@ -13,6 +14,7 @@ export interface QuotaStatus {
   hasSubscription: boolean;
   canGenerate: boolean;
   blockReason: "trial_expired" | "daily_limit" | null;
+  upgradeUrl: string;
 }
 
 export async function computeQuota(user: User): Promise<QuotaStatus> {
@@ -49,6 +51,8 @@ export async function computeQuota(user: User): Promise<QuotaStatus> {
     blockReason = "daily_limit";
   }
 
+  const settings = await getSettings();
+
   return {
     trialStartedAt: trialStart.toISOString(),
     trialDaysLeft,
@@ -57,5 +61,6 @@ export async function computeQuota(user: User): Promise<QuotaStatus> {
     hasSubscription: user.hasSubscription,
     canGenerate,
     blockReason,
+    upgradeUrl: settings.marketplaceUrl,
   };
 }
