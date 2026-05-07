@@ -444,17 +444,47 @@ function PromptsTab() {
   );
 }
 
+const KNOWN_MODELS = [
+  { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6 (default)" },
+  { id: "claude-3-5-sonnet-latest", label: "Claude 3.5 Sonnet (latest)" },
+  { id: "claude-3-5-haiku-latest", label: "Claude 3.5 Haiku (latest)" },
+  { id: "claude-3-opus-latest", label: "Claude 3 Opus (latest)" },
+  { id: "gpt-4o", label: "OpenAI GPT-4o" },
+  { id: "gpt-4o-mini", label: "OpenAI GPT-4o mini" },
+  { id: "gpt-4.1", label: "OpenAI GPT-4.1" },
+  { id: "gemini-2.5-pro", label: "Google Gemini 2.5 Pro" },
+  { id: "gemini-2.5-flash", label: "Google Gemini 2.5 Flash" },
+];
+
 function ModelSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const isKnown = KNOWN_MODELS.some((m) => m.id === value);
+  const [custom, setCustom] = useState(!isKnown);
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger><SelectValue /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value="claude-sonnet-4-6">claude-sonnet-4-6</SelectItem>
-        <SelectItem value="claude-3-5-sonnet-latest">claude-3-5-sonnet-latest</SelectItem>
-        <SelectItem value="claude-3-5-haiku-latest">claude-3-5-haiku-latest</SelectItem>
-        <SelectItem value="claude-3-opus-latest">claude-3-opus-latest</SelectItem>
-      </SelectContent>
-    </Select>
+    <div className="space-y-2">
+      {custom ? (
+        <Input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="model id (e.g. claude-sonnet-4-6, gpt-4o, gemini-2.5-pro)"
+        />
+      ) : (
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {KNOWN_MODELS.map((m) => (
+              <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <button
+        type="button"
+        className="text-xs text-zinc-500 underline"
+        onClick={() => setCustom((c) => !c)}
+      >
+        {custom ? "Pick from list" : "Use a custom model id"}
+      </button>
+    </div>
   );
 }
 
