@@ -85,6 +85,7 @@ export default function Generate() {
   const [variations, setVariations] = useState(3);
   const [generatedOutput, setGeneratedOutput] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<number | null>(null);
+  const lastInputsRef = useRef<{ mode: CreateGenerationBodyMode; inputs: GenerationInputs } | null>(null);
   const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
   const [upgradeDialogReason, setUpgradeDialogReason] = useState("");
 
@@ -104,6 +105,18 @@ export default function Generate() {
   });
 
   const onSubmit = (values: FormValues) => {
+    if (mode === CreateGenerationBodyMode.adcopy && !(values.transcript ?? "").trim()) {
+      form.setError("transcript", {
+        type: "manual",
+        message: "For ad-copy-only mode, paste a transcript or describe the source content/image.",
+      });
+      toast({
+        variant: "destructive",
+        title: "Transcript or content description required",
+        description: "Ad-copy-only mode needs source material to generate from.",
+      });
+      return;
+    }
     for (const f of genFields) {
       if (f.required && !(extras[f.id] ?? "").trim()) {
         toast({
@@ -125,6 +138,7 @@ export default function Generate() {
     );
     if (Object.keys(extrasFiltered).length) inputs.extras = extrasFiltered;
 
+    lastInputsRef.current = { mode, inputs };
     createGeneration.mutate(
       { data: { mode, variations, inputs } },
       {
@@ -158,6 +172,61 @@ export default function Generate() {
         },
       }
     );
+  };
+
+  const handleMoreVariations = () => {
+    const last = lastInputsRef.current;
+    if (!last || !generatedOutput || !generationId) return;
+    const currentMax = Math.max(
+      generatedOutput.hooks?.length ?? 0,
+      generatedOutput.scripts?.length ?? 0,
+      generatedOutput.adCopy?.length ?? 0,
+    );
+    const room = Math.max(0, 5 - currentMax);
+    if (room === 0) {
+      toast({ variant: "destructive", title: "Maximum reached", description: "Each category is capped at 5 variations." });
+      return;
+    }
+    const want = Math.min(2, room);
+    createGeneration.mutate(
+      { data: { mode: last.mode, variations: want, inputs: last.inputs } },
+      {
+        onSuccess: (res) => {
+          const merged: GenerationOutput = {
+            hooks: [...(generatedOutput.hooks ?? []), ...(res.output.hooks ?? [])].slice(0, 5),
+            scripts: [...(generatedOutput.scripts ?? []), ...(res.output.scripts ?? [])].slice(0, 5),
+            adCopy: [...(generatedOutput.adCopy ?? []), ...(res.output.adCopy ?? [])].slice(0, 5),
+          };
+          setGeneratedOutput(merged);
+          updateGeneration.mutate(
+            { id: generationId, data: { output: merged } },
+            { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() }) },
+          );
+          toast({ title: `Added ${want} variation${want === 1 ? "" : "s"}` });
+        },
+        onError: (err) => {
+          if (err instanceof ApiError && err.status === 402) {
+            const data = err.data as QuotaError | undefined;
+            setUpgradeDialogReason(
+              data?.reason === "trial_expired"
+                ? "Your trial has expired."
+                : "You have reached your daily generation limit.",
+            );
+            setUpgradeDialogOpen(true);
+          } else {
+            toast({
+              variant: "destructive",
+              title: "More variations failed",
+              description: (err instanceof Error ? err.message : null) || "An error occurred.",
+            });
+          }
+        },
+      },
+    );
+  };
+
+  const isOutputAtCap = (out: GenerationOutput): boolean => {
+    return Math.max(out.hooks?.length ?? 0, out.scripts?.length ?? 0, out.adCopy?.length ?? 0) >= 5;
   };
 
   const handleCopy = (text: string, type: string, idx: number) => {
@@ -379,7 +448,14 @@ export default function Generate() {
                 name="transcript"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Source Transcript / Notes (Optional)</FormLabel>
+                    <FormLabel>
+                      Source Transcript / Notes
+                      {mode === CreateGenerationBodyMode.adcopy ? (
+                        <span className="text-destructive"> *</span>
+                      ) : (
+                        <span className="text-muted-foreground"> (Optional)</span>
+                      )}
+                    </FormLabel>
                     <FormControl>
                       <Textarea 
                         placeholder="Paste existing video transcript, blog post, or unstructured notes here to use as context..."
@@ -439,15 +515,27 @@ export default function Generate() {
         <div ref={resultsRef} className="space-y-6 pt-8">
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-serif font-bold">Results</h2>
-            <Button
-              variant="outline"
-              onClick={form.handleSubmit(onSubmit)}
-              disabled={createGeneration.isPending || !canGenerate}
-              data-testid="button-regenerate"
-            >
-              {createGeneration.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Regenerate
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={handleMoreVariations}
+                disabled={createGeneration.isPending || !canGenerate || !lastInputsRef.current || isOutputAtCap(generatedOutput)}
+                data-testid="button-more-variations"
+                title={isOutputAtCap(generatedOutput) ? "Maximum 5 variations per category" : "Generate additional variations and append to the existing results"}
+              >
+                {createGeneration.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                More variations
+              </Button>
+              <Button
+                variant="outline"
+                onClick={form.handleSubmit(onSubmit)}
+                disabled={createGeneration.isPending || !canGenerate}
+                data-testid="button-regenerate"
+              >
+                {createGeneration.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Regenerate
+              </Button>
+            </div>
           </div>
           <div className="grid md:grid-cols-1 lg:grid-cols-3 gap-6 items-start">
             

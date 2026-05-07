@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
-import { useAdminLogin } from "@workspace/api-client-react";
+import { useAdminLogin, useAdminSsoMarketplace } from "@workspace/api-client-react";
 import { getAdminToken, setAdminToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,11 +13,27 @@ export default function AdminLogin() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const login = useAdminLogin();
+  const sso = useAdminSsoMarketplace();
   const isAuthed = Boolean(getAdminToken());
+  const ssoTried = useRef(false);
 
   useEffect(() => {
-    if (isAuthed) setLocation("/admin");
-  }, [isAuthed, setLocation]);
+    if (isAuthed) {
+      setLocation("/admin");
+      return;
+    }
+    if (ssoTried.current) return;
+    ssoTried.current = true;
+    sso.mutate(undefined, {
+      onSuccess: (res) => {
+        setAdminToken(res.token);
+        setLocation("/admin");
+      },
+      onError: () => {
+        // No marketplace admin session — fall through to manual login.
+      },
+    });
+  }, [isAuthed, setLocation, sso]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

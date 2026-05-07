@@ -295,6 +295,87 @@ export const useSignupTrial = <
 };
 
 /**
+ * @summary Auto-login if the caller already has a BlackBull Marketplace session (stub)
+ */
+export const getSsoMarketplaceUrl = () => {
+  return `/api/auth/sso/marketplace`;
+};
+
+export const ssoMarketplace = async (
+  options?: RequestInit,
+): Promise<AuthResponse> => {
+  return customFetch<AuthResponse>(getSsoMarketplaceUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSsoMarketplaceMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof ssoMarketplace>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof ssoMarketplace>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["ssoMarketplace"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof ssoMarketplace>>,
+    void
+  > = () => {
+    return ssoMarketplace(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SsoMarketplaceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof ssoMarketplace>>
+>;
+
+export type SsoMarketplaceMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Auto-login if the caller already has a BlackBull Marketplace session (stub)
+ */
+export const useSsoMarketplace = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof ssoMarketplace>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof ssoMarketplace>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getSsoMarketplaceMutationOptions(options));
+};
+
+/**
  * @summary Log in (validated against marketplace SSO; stubbed locally for now)
  */
 export const getLoginUrl = () => {
@@ -1008,6 +1089,87 @@ export function useGetQuota<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Auto-login admin if the caller already has a marketplace admin session (stub)
+ */
+export const getAdminSsoMarketplaceUrl = () => {
+  return `/api/admin/auth/sso/marketplace`;
+};
+
+export const adminSsoMarketplace = async (
+  options?: RequestInit,
+): Promise<AuthResponse> => {
+  return customFetch<AuthResponse>(getAdminSsoMarketplaceUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminSsoMarketplaceMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminSsoMarketplace>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminSsoMarketplace>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["adminSsoMarketplace"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminSsoMarketplace>>,
+    void
+  > = () => {
+    return adminSsoMarketplace(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminSsoMarketplaceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminSsoMarketplace>>
+>;
+
+export type AdminSsoMarketplaceMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Auto-login admin if the caller already has a marketplace admin session (stub)
+ */
+export const useAdminSsoMarketplace = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminSsoMarketplace>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminSsoMarketplace>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getAdminSsoMarketplaceMutationOptions(options));
+};
 
 /**
  * @summary Admin login

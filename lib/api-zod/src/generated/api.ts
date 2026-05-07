@@ -56,6 +56,20 @@ export const SignupTrialBody = zod.object({
 });
 
 /**
+ * @summary Auto-login if the caller already has a BlackBull Marketplace session (stub)
+ */
+export const SsoMarketplaceResponse = zod.object({
+  token: zod.string(),
+  user: zod.object({
+    id: zod.number(),
+    firstName: zod.string(),
+    lastName: zod.string(),
+    email: zod.string(),
+    businessName: zod.string().nullish(),
+  }),
+});
+
+/**
  * @summary Log in (validated against marketplace SSO; stubbed locally for now)
  */
 export const LoginBody = zod.object({
@@ -247,6 +261,20 @@ export const GetQuotaResponse = zod.object({
     ])
     .nullish(),
   upgradeUrl: zod.string(),
+});
+
+/**
+ * @summary Auto-login admin if the caller already has a marketplace admin session (stub)
+ */
+export const AdminSsoMarketplaceResponse = zod.object({
+  token: zod.string(),
+  user: zod.object({
+    id: zod.number(),
+    firstName: zod.string(),
+    lastName: zod.string(),
+    email: zod.string(),
+    businessName: zod.string().nullish(),
+  }),
 });
 
 /**

@@ -66,6 +66,16 @@ router.post("/auth/signup-trial", async (req, res): Promise<void> => {
   res.status(201).json({ token, user: publicUser(created!) });
 });
 
+router.post("/auth/sso/marketplace", async (req, res): Promise<void> => {
+  const user = await userAuth.resolveMarketplaceSession(req);
+  if (!user) {
+    res.status(401).json({ error: "No active marketplace session" });
+    return;
+  }
+  const token = await createUserSession(user.id);
+  res.json({ token, user: publicUser(user) });
+});
+
 router.post("/auth/login", async (req, res): Promise<void> => {
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {

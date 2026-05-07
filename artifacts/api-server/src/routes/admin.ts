@@ -55,6 +55,25 @@ import { adminAuth } from "../lib/sso";
 const router: IRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
+router.post("/admin/auth/sso/marketplace", async (req, res): Promise<void> => {
+  const admin = await adminAuth.resolveMarketplaceSession(req);
+  if (!admin) {
+    res.status(401).json({ error: "No active marketplace admin session" });
+    return;
+  }
+  const token = await createAdminSession(admin.id);
+  res.json({
+    token,
+    user: {
+      id: admin.id,
+      firstName: admin.name.split(" ")[0] ?? admin.name,
+      lastName: admin.name.split(" ").slice(1).join(" "),
+      email: admin.email,
+      businessName: null,
+    },
+  });
+});
+
 router.post("/admin/auth/login", async (req, res): Promise<void> => {
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {

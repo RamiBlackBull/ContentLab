@@ -70,13 +70,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 <span className="text-primary font-medium">Pro</span>
               ) : (
                 <span className="text-muted-foreground">
-                  Trial: {me.quota.trialDaysLeft} days left
+                  <span className="font-medium text-foreground">{Math.max(0, me.quota.dailyLimit - me.quota.generationsToday)}</span> of {me.quota.dailyLimit} generations left today · <span className="font-medium text-foreground">{me.quota.trialDaysLeft}</span> days left in trial
                 </span>
               )}
-              <div className="h-4 w-px bg-border"></div>
-              <span className="text-muted-foreground">
-                Usage: <span className="font-medium text-foreground">{me.quota.generationsToday}</span> / {me.quota.dailyLimit}
-              </span>
             </div>
           )}
         </header>

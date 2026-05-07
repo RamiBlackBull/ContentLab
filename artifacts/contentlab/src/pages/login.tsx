@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
-import { useLogin } from "@workspace/api-client-react";
+import { useLogin, useSsoMarketplace } from "@workspace/api-client-react";
 import { getToken, setToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,11 +13,27 @@ export default function Login() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const login = useLogin();
+  const sso = useSsoMarketplace();
   const isAuthed = Boolean(getToken());
+  const ssoTried = useRef(false);
 
   useEffect(() => {
-    if (isAuthed) setLocation("/app");
-  }, [isAuthed, setLocation]);
+    if (isAuthed) {
+      setLocation("/app");
+      return;
+    }
+    if (ssoTried.current) return;
+    ssoTried.current = true;
+    sso.mutate(undefined, {
+      onSuccess: (res) => {
+        setToken(res.token);
+        setLocation("/app");
+      },
+      onError: () => {
+        // No marketplace session — fall through to manual login.
+      },
+    });
+  }, [isAuthed, setLocation, sso]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
