@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { db, adminsTable } from "@workspace/db";
 import { hashPassword } from "./auth";
 import { logger } from "./logger";
@@ -33,11 +35,28 @@ export async function bootstrapFirstAdmin(): Promise<void> {
   }
 
   const devEmail = email || "admin@blackbull.local";
+  const generated = !providedPassword;
   const devPassword = providedPassword || randomBytes(18).toString("base64url");
   const passwordHash = await hashPassword(devPassword);
   await db.insert(adminsTable).values({ email: devEmail, passwordHash, name });
-  logger.warn(
-    { email: devEmail, password: devPassword, generated: !providedPassword },
-    "Bootstrapped first admin (development only). This password is shown ONLY in dev logs — change it after first login.",
-  );
+
+  if (generated) {
+    const credPath = resolve(process.cwd(), ".local/bootstrap-admin.txt");
+    try {
+      mkdirSync(dirname(credPath), { recursive: true });
+      writeFileSync(
+        credPath,
+        `email: ${devEmail}\npassword: ${devPassword}\n\nThis file is dev-only. Change the password on first login and delete this file.\n`,
+        { mode: 0o600 },
+      );
+      logger.warn(
+        { email: devEmail, credentialsFile: credPath },
+        "Bootstrapped first admin (development). Credentials written to a local file — password is NOT logged. Read the file, log in, and change the password.",
+      );
+    } catch (err) {
+      logger.error({ err }, "Bootstrapped first admin but failed to persist dev credentials file. Set BOOTSTRAP_ADMIN_PASSWORD and restart.");
+    }
+  } else {
+    logger.warn({ email: devEmail }, "Bootstrapped first admin from BOOTSTRAP_ADMIN_PASSWORD (development).");
+  }
 }
