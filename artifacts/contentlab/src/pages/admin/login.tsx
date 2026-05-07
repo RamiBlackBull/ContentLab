@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useAdminLogin } from "@workspace/api-client-react";
-import { setAdminToken } from "@/lib/auth";
+import { getAdminToken, setAdminToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,11 @@ export default function AdminLogin() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const login = useAdminLogin();
+  const isAuthed = Boolean(getAdminToken());
+
+  useEffect(() => {
+    if (isAuthed) setLocation("/admin");
+  }, [isAuthed, setLocation]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

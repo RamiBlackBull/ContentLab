@@ -19,7 +19,7 @@ A hook / script / ad-copy generator built as a lead magnet for BlackBull Marketi
 
 ## Where things live
 
-- API routes: `artifacts/api-server/src/routes/{auth,user,admin,public}.ts`
+- API routes: `artifacts/api-server/src/routes/{auth,admin,generations}.ts` (mounted by `routes/index.ts`)
 - Generation pipeline: `artifacts/api-server/src/lib/generate.ts`
 - Knowledge base + retrieval: `artifacts/api-server/src/lib/kb.ts`
 - Settings + CMS persistence: `artifacts/api-server/src/lib/settings.ts`

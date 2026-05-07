@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { useLogin } from "@workspace/api-client-react";
-import { setToken } from "@/lib/auth";
+import { getToken, setToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +13,11 @@ export default function Login() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const login = useLogin();
+  const isAuthed = Boolean(getToken());
+
+  useEffect(() => {
+    if (isAuthed) setLocation("/app");
+  }, [isAuthed, setLocation]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
