@@ -1052,12 +1052,26 @@ components:
       type: object
       properties:
         model: { type: string }
+        modelHook: { type: string }
+        modelScript: { type: string }
+        modelAdcopy: { type: string }
         temperatureHook: { type: number }
         temperatureScript: { type: number }
         temperatureAdcopy: { type: number }
         maxTokens: { type: integer }
         marketplaceUrl: { type: string }
-      required: [model, temperatureHook, temperatureScript, temperatureAdcopy, maxTokens, marketplaceUrl]
+      required:
+        [
+          model,
+          modelHook,
+          modelScript,
+          modelAdcopy,
+          temperatureHook,
+          temperatureScript,
+          temperatureAdcopy,
+          maxTokens,
+          marketplaceUrl,
+        ]
 
     KbEntry:
       type: object

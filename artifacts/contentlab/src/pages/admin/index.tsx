@@ -423,6 +423,20 @@ function PromptsTab() {
   );
 }
 
+function ModelSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="claude-sonnet-4-6">claude-sonnet-4-6</SelectItem>
+        <SelectItem value="claude-3-5-sonnet-latest">claude-3-5-sonnet-latest</SelectItem>
+        <SelectItem value="claude-3-5-haiku-latest">claude-3-5-haiku-latest</SelectItem>
+        <SelectItem value="claude-3-opus-latest">claude-3-opus-latest</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
 function SettingsTab() {
   const { data: settings } = useGetSettings();
   const updateSettings = useUpdateSettings();
@@ -458,30 +472,44 @@ function SettingsTab() {
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-2">
-          <Label>LLM Model</Label>
-          <Select value={f.model} onValueChange={v => setForm({...f, model: v})}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="claude-3-5-sonnet-latest">claude-3-5-sonnet-latest</SelectItem>
-              <SelectItem value="claude-3-5-haiku-latest">claude-3-5-haiku-latest</SelectItem>
-              <SelectItem value="claude-3-opus-latest">claude-3-opus-latest</SelectItem>
-            </SelectContent>
-          </Select>
+          <Label>Default LLM Model (fallback)</Label>
+          <ModelSelect value={f.model} onChange={v => setForm({...f, model: v})} />
         </div>
 
-        <div className="space-y-4">
-          <Label>Hook Temperature ({f.temperatureHook})</Label>
-          <Slider min={0} max={1} step={0.05} value={[f.temperatureHook]} onValueChange={v => setForm({...f, temperatureHook: v[0]})} />
+        <div className="grid grid-cols-1 gap-4 rounded-md border p-4">
+          <div className="text-sm font-semibold">Hook</div>
+          <div className="space-y-2">
+            <Label>Model</Label>
+            <ModelSelect value={f.modelHook} onChange={v => setForm({...f, modelHook: v})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Temperature ({f.temperatureHook})</Label>
+            <Slider min={0} max={1} step={0.05} value={[f.temperatureHook]} onValueChange={v => setForm({...f, temperatureHook: v[0]})} />
+          </div>
         </div>
 
-        <div className="space-y-4">
-          <Label>Script Temperature ({f.temperatureScript})</Label>
-          <Slider min={0} max={1} step={0.05} value={[f.temperatureScript]} onValueChange={v => setForm({...f, temperatureScript: v[0]})} />
+        <div className="grid grid-cols-1 gap-4 rounded-md border p-4">
+          <div className="text-sm font-semibold">Script</div>
+          <div className="space-y-2">
+            <Label>Model</Label>
+            <ModelSelect value={f.modelScript} onChange={v => setForm({...f, modelScript: v})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Temperature ({f.temperatureScript})</Label>
+            <Slider min={0} max={1} step={0.05} value={[f.temperatureScript]} onValueChange={v => setForm({...f, temperatureScript: v[0]})} />
+          </div>
         </div>
 
-        <div className="space-y-4">
-          <Label>Ad Copy Temperature ({f.temperatureAdcopy})</Label>
-          <Slider min={0} max={1} step={0.05} value={[f.temperatureAdcopy]} onValueChange={v => setForm({...f, temperatureAdcopy: v[0]})} />
+        <div className="grid grid-cols-1 gap-4 rounded-md border p-4">
+          <div className="text-sm font-semibold">Ad Copy</div>
+          <div className="space-y-2">
+            <Label>Model</Label>
+            <ModelSelect value={f.modelAdcopy} onChange={v => setForm({...f, modelAdcopy: v})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Temperature ({f.temperatureAdcopy})</Label>
+            <Slider min={0} max={1} step={0.05} value={[f.temperatureAdcopy]} onValueChange={v => setForm({...f, temperatureAdcopy: v[0]})} />
+          </div>
         </div>
 
         <div className="space-y-2">

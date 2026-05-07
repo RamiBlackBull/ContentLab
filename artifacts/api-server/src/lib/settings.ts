@@ -3,6 +3,9 @@ import { db, settingsTable } from "@workspace/db";
 
 export const DEFAULT_SETTINGS = {
   model: "claude-sonnet-4-6",
+  modelHook: "claude-sonnet-4-6",
+  modelScript: "claude-sonnet-4-6",
+  modelAdcopy: "claude-sonnet-4-6",
   temperatureHook: 0.9,
   temperatureScript: 0.7,
   temperatureAdcopy: 0.8,

@@ -37,6 +37,15 @@ function tempForComponent(
   return s.temperatureAdcopy;
 }
 
+function modelForComponent(
+  c: "hook" | "script" | "adcopy",
+  s: Awaited<ReturnType<typeof getSettings>>,
+): string {
+  if (c === "hook") return s.modelHook || s.model;
+  if (c === "script") return s.modelScript || s.model;
+  return s.modelAdcopy || s.model;
+}
+
 function userPromptForComponent(
   c: "hook" | "script" | "adcopy",
   inputs: GenerationInputs,
@@ -137,7 +146,7 @@ export async function generate(
     const text = await callOnce(
       sys,
       user,
-      settings.model,
+      modelForComponent(c, settings),
       tempForComponent(c, settings),
       settings.maxTokens,
     );

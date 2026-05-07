@@ -254,6 +254,9 @@ export interface TestPromptResponse {
 
 export interface Settings {
   model: string;
+  modelHook: string;
+  modelScript: string;
+  modelAdcopy: string;
   temperatureHook: number;
   temperatureScript: number;
   temperatureAdcopy: number;

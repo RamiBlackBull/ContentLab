@@ -438,6 +438,9 @@ export const TestPromptResponse = zod.object({
  */
 export const GetSettingsResponse = zod.object({
   model: zod.string(),
+  modelHook: zod.string(),
+  modelScript: zod.string(),
+  modelAdcopy: zod.string(),
   temperatureHook: zod.number(),
   temperatureScript: zod.number(),
   temperatureAdcopy: zod.number(),
@@ -450,6 +453,9 @@ export const GetSettingsResponse = zod.object({
  */
 export const UpdateSettingsBody = zod.object({
   model: zod.string(),
+  modelHook: zod.string(),
+  modelScript: zod.string(),
+  modelAdcopy: zod.string(),
   temperatureHook: zod.number(),
   temperatureScript: zod.number(),
   temperatureAdcopy: zod.number(),
@@ -459,6 +465,9 @@ export const UpdateSettingsBody = zod.object({
 
 export const UpdateSettingsResponse = zod.object({
   model: zod.string(),
+  modelHook: zod.string(),
+  modelScript: zod.string(),
+  modelAdcopy: zod.string(),
   temperatureHook: zod.number(),
   temperatureScript: zod.number(),
   temperatureAdcopy: zod.number(),
