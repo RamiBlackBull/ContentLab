@@ -1,6 +1,7 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { getSettings } from "./settings";
-import { getActivePrompt, getKbHotContext } from "./prompts";
+import { getActivePrompt } from "./prompts";
+import { getKbContext } from "./kb";
 
 export interface GenerationInputs {
   topic: string;
@@ -10,6 +11,7 @@ export interface GenerationInputs {
   length?: string | null;
   cta?: string | null;
   transcript?: string | null;
+  extras?: Record<string, string> | null;
 }
 
 export interface GenerationOutput {
@@ -54,6 +56,11 @@ function userPromptForComponent(
   if (inputs.tone) lines.push(`- Tone: ${inputs.tone}`);
   if (inputs.length) lines.push(`- Desired length: ${inputs.length}`);
   if (inputs.cta) lines.push(`- CTA: ${inputs.cta}`);
+  if (inputs.extras) {
+    for (const [k, v] of Object.entries(inputs.extras)) {
+      if (v) lines.push(`- ${k}: ${v}`);
+    }
+  }
   if (inputs.transcript) {
     lines.push("");
     lines.push("## Creator transcript / voice sample");
@@ -108,7 +115,19 @@ export async function generate(
 ): Promise<GenerationOutput> {
   const settings = await getSettings();
   const components = MODE_COMPONENTS[mode] ?? ["hook"];
-  const kb = await getKbHotContext(components);
+  const queryParts = [
+    inputs.topic,
+    inputs.audience,
+    inputs.platform,
+    inputs.tone,
+    inputs.cta,
+  ].filter((s): s is string => typeof s === "string" && s.length > 0);
+  const kb = await getKbContext({
+    query: queryParts.join(" "),
+    modes: components,
+    semanticK: 5,
+    hookBankPerTag: 2,
+  });
   const cap = Math.min(Math.max(1, variations), 5);
 
   const out: GenerationOutput = {};

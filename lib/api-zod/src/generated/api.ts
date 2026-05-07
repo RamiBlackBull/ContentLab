@@ -52,6 +52,7 @@ export const SignupTrialBody = zod.object({
   businessName: zod.string().nullish(),
   about: zod.string().nullish(),
   password: zod.string(),
+  formData: zod.record(zod.string(), zod.string()).optional(),
 });
 
 /**
@@ -118,6 +119,7 @@ export const ListGenerationsResponseItem = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    extras: zod.record(zod.string(), zod.string()).optional(),
   }),
   output: zod.object({
     hooks: zod.array(zod.string()).optional(),
@@ -148,6 +150,7 @@ export const CreateGenerationBody = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    extras: zod.record(zod.string(), zod.string()).optional(),
   }),
 });
 
@@ -171,6 +174,7 @@ export const GetGenerationResponse = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    extras: zod.record(zod.string(), zod.string()).optional(),
   }),
   output: zod.object({
     hooks: zod.array(zod.string()).optional(),
@@ -215,6 +219,7 @@ export const UpdateGenerationVariationsResponse = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    extras: zod.record(zod.string(), zod.string()).optional(),
   }),
   output: zod.object({
     hooks: zod.array(zod.string()).optional(),
@@ -300,6 +305,25 @@ export const CreateAdminBody = zod.object({
  */
 export const DeleteAdminParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Change own password
+ */
+export const ChangeAdminPasswordBody = zod.object({
+  currentPassword: zod.string(),
+  newPassword: zod.string(),
+});
+
+/**
+ * @summary Reset another admin's password
+ */
+export const ResetAdminPasswordParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ResetAdminPasswordBody = zod.object({
+  newPassword: zod.string(),
 });
 
 /**
@@ -396,6 +420,7 @@ export const TestPromptBody = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    extras: zod.record(zod.string(), zod.string()).optional(),
   }),
   variations: zod.number(),
 });
@@ -528,6 +553,8 @@ export const ListKbResponseItem = zod.object({
   title: zod.string(),
   body: zod.string(),
   tags: zod.array(zod.string()),
+  source: zod.string().nullish(),
+  sourceFilename: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 export const ListKbResponse = zod.array(ListKbResponseItem);
@@ -562,6 +589,8 @@ export const UpdateKbResponse = zod.object({
   title: zod.string(),
   body: zod.string(),
   tags: zod.array(zod.string()),
+  source: zod.string().nullish(),
+  sourceFilename: zod.string().nullish(),
   createdAt: zod.coerce.date(),
 });
 
@@ -570,4 +599,187 @@ export const UpdateKbResponse = zod.object({
  */
 export const DeleteKbParams = zod.object({
   id: zod.coerce.number(),
+});
+
+/**
+ * @summary Upload a file (.txt, .md, .pdf, .docx) and create a KB entry with chunks
+ */
+export const UploadKbBody = zod.object({
+  file: zod.instanceof(File),
+  type: zod.string(),
+  title: zod.string(),
+  tags: zod.string().optional().describe("Comma-separated tag list"),
+});
+
+/**
+ * @summary Re-chunk and re-embed all KB entries
+ */
+export const ReindexKbResponse = zod.object({
+  entries: zod.number(),
+  chunks: zod.number(),
+});
+
+/**
+ * @summary Get the dynamic opt-in and generation form schemas
+ */
+export const GetFormSchemasResponse = zod.object({
+  optIn: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["text", "textarea", "email", "tel", "select"]),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      order: zod.number(),
+      options: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            value: zod.string(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+  generation: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["text", "textarea", "email", "tel", "select"]),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      order: zod.number(),
+      options: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            value: zod.string(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+});
+
+/**
+ * @summary Update the dynamic form schemas
+ */
+export const UpdateFormSchemasBody = zod.object({
+  optIn: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["text", "textarea", "email", "tel", "select"]),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      order: zod.number(),
+      options: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            value: zod.string(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+  generation: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["text", "textarea", "email", "tel", "select"]),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      order: zod.number(),
+      options: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            value: zod.string(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+});
+
+export const UpdateFormSchemasResponse = zod.object({
+  optIn: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["text", "textarea", "email", "tel", "select"]),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      order: zod.number(),
+      options: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            value: zod.string(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+  generation: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["text", "textarea", "email", "tel", "select"]),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      order: zod.number(),
+      options: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            value: zod.string(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+});
+
+/**
+ * @summary Public form schemas (used by landing opt-in and the generation form)
+ */
+export const GetPublicFormSchemasResponse = zod.object({
+  optIn: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["text", "textarea", "email", "tel", "select"]),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      order: zod.number(),
+      options: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            value: zod.string(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+  generation: zod.array(
+    zod.object({
+      id: zod.string(),
+      label: zod.string(),
+      type: zod.enum(["text", "textarea", "email", "tel", "select"]),
+      placeholder: zod.string().nullish(),
+      required: zod.boolean(),
+      order: zod.number(),
+      options: zod
+        .array(
+          zod.object({
+            label: zod.string(),
+            value: zod.string(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
 });

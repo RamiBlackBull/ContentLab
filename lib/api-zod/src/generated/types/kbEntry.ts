@@ -12,5 +12,9 @@ export interface KbEntry {
   title: string;
   body: string;
   tags: string[];
+  /** @nullable */
+  source?: string | null;
+  /** @nullable */
+  sourceFilename?: string | null;
   createdAt: Date;
 }

@@ -5,6 +5,7 @@
  * ContentLab by BlackBull API
  * OpenAPI spec version: 0.1.0
  */
+import type { GenerationInputsExtras } from "./generationInputsExtras";
 
 export interface GenerationInputs {
   topic: string;
@@ -20,4 +21,5 @@ export interface GenerationInputs {
   cta?: string | null;
   /** @nullable */
   transcript?: string | null;
+  extras?: GenerationInputsExtras;
 }

@@ -3,7 +3,16 @@ import { Link, useLocation } from "wouter";
 import {
   useGetLanding,
   useSignupTrial,
+  useGetPublicFormSchemas,
+  FormField as FormFieldSchema,
 } from "@workspace/api-client-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { setToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +33,7 @@ export default function Landing() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { data: landing, isLoading } = useGetLanding();
+  const { data: schemas } = useGetPublicFormSchemas();
   const signup = useSignupTrial();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -36,6 +46,11 @@ export default function Landing() {
     about: "",
     password: "",
   });
+  const [extras, setExtras] = useState<Record<string, string>>({});
+
+  const optInFields = (schemas?.optIn ?? []).slice().sort((a, b) => a.order - b.order);
+  const setExtra = (id: string, value: string) =>
+    setExtras((prev) => ({ ...prev, [id]: value }));
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -45,6 +60,15 @@ export default function Landing() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    for (const f of optInFields) {
+      if (f.required && !(extras[f.id] ?? "").trim()) {
+        toast({
+          variant: "destructive",
+          title: `${f.label} is required`,
+        });
+        return;
+      }
+    }
     signup.mutate(
       {
         data: {
@@ -55,6 +79,7 @@ export default function Landing() {
           businessName: formData.businessName || null,
           about: formData.about || null,
           password: formData.password,
+          formData: Object.keys(extras).length ? extras : undefined,
         },
       },
       {
@@ -250,6 +275,14 @@ export default function Landing() {
                 data-testid="input-about"
               />
             </div>
+            {optInFields.map((f) => (
+              <DynamicField
+                key={f.id}
+                field={f}
+                value={extras[f.id] ?? ""}
+                onChange={(v) => setExtra(f.id, v)}
+              />
+            ))}
             <div>
               <Label htmlFor="password">Password</Label>
               <Input
@@ -278,6 +311,75 @@ export default function Landing() {
           </form>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function DynamicField({
+  field,
+  value,
+  onChange,
+}: {
+  field: FormFieldSchema;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  if (field.type === "select") {
+    return (
+      <div>
+        <Label htmlFor={`extra-${field.id}`}>
+          {field.label}
+          {field.required ? " *" : ""}
+        </Label>
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger id={`extra-${field.id}`} data-testid={`select-extra-${field.id}`}>
+            <SelectValue placeholder={field.placeholder ?? "Select..."} />
+          </SelectTrigger>
+          <SelectContent>
+            {(field.options ?? []).map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+  }
+  if (field.type === "textarea") {
+    return (
+      <div>
+        <Label htmlFor={`extra-${field.id}`}>
+          {field.label}
+          {field.required ? " *" : ""}
+        </Label>
+        <Textarea
+          id={`extra-${field.id}`}
+          rows={2}
+          required={field.required}
+          placeholder={field.placeholder ?? ""}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          data-testid={`input-extra-${field.id}`}
+        />
+      </div>
+    );
+  }
+  return (
+    <div>
+      <Label htmlFor={`extra-${field.id}`}>
+        {field.label}
+        {field.required ? " *" : ""}
+      </Label>
+      <Input
+        id={`extra-${field.id}`}
+        type={field.type === "email" ? "email" : field.type === "tel" ? "tel" : "text"}
+        required={field.required}
+        placeholder={field.placeholder ?? ""}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        data-testid={`input-extra-${field.id}`}
+      />
     </div>
   );
 }

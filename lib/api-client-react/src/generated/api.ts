@@ -20,10 +20,12 @@ import type {
   AdminAccount,
   AdminMeResponse,
   AuthResponse,
+  ChangePasswordBody,
   CreateAdminBody,
   CreateGenerationBody,
   CreateKbBody,
   ErrorResponse,
+  FormSchemas,
   Generation,
   HealthStatus,
   KbEntry,
@@ -33,6 +35,8 @@ import type {
   Prompt,
   QuotaError,
   QuotaStatus,
+  ReindexResponse,
+  ResetPasswordBody,
   Settings,
   SignupTrialBody,
   TestPromptBody,
@@ -40,6 +44,7 @@ import type {
   UpdateKbBody,
   UpdatePromptBody,
   UpdateVariationsBody,
+  UploadKbBody,
   UsageStats,
   UserRecord,
 } from "./api.schemas";
@@ -1403,6 +1408,179 @@ export const useDeleteAdmin = <
 };
 
 /**
+ * @summary Change own password
+ */
+export const getChangeAdminPasswordUrl = () => {
+  return `/api/admin/admins/me/password`;
+};
+
+export const changeAdminPassword = async (
+  changePasswordBody: ChangePasswordBody,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getChangeAdminPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(changePasswordBody),
+  });
+};
+
+export const getChangeAdminPasswordMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeAdminPassword>>,
+    TError,
+    { data: BodyType<ChangePasswordBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changeAdminPassword>>,
+  TError,
+  { data: BodyType<ChangePasswordBody> },
+  TContext
+> => {
+  const mutationKey = ["changeAdminPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changeAdminPassword>>,
+    { data: BodyType<ChangePasswordBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changeAdminPassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangeAdminPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changeAdminPassword>>
+>;
+export type ChangeAdminPasswordMutationBody = BodyType<ChangePasswordBody>;
+export type ChangeAdminPasswordMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Change own password
+ */
+export const useChangeAdminPassword = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeAdminPassword>>,
+    TError,
+    { data: BodyType<ChangePasswordBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof changeAdminPassword>>,
+  TError,
+  { data: BodyType<ChangePasswordBody> },
+  TContext
+> => {
+  return useMutation(getChangeAdminPasswordMutationOptions(options));
+};
+
+/**
+ * @summary Reset another admin's password
+ */
+export const getResetAdminPasswordUrl = (id: number) => {
+  return `/api/admin/admins/${id}/password`;
+};
+
+export const resetAdminPassword = async (
+  id: number,
+  resetPasswordBody: ResetPasswordBody,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getResetAdminPasswordUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(resetPasswordBody),
+  });
+};
+
+export const getResetAdminPasswordMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetAdminPassword>>,
+    TError,
+    { id: number; data: BodyType<ResetPasswordBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resetAdminPassword>>,
+  TError,
+  { id: number; data: BodyType<ResetPasswordBody> },
+  TContext
+> => {
+  const mutationKey = ["resetAdminPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetAdminPassword>>,
+    { id: number; data: BodyType<ResetPasswordBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return resetAdminPassword(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResetAdminPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetAdminPassword>>
+>;
+export type ResetAdminPasswordMutationBody = BodyType<ResetPasswordBody>;
+export type ResetAdminPasswordMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Reset another admin's password
+ */
+export const useResetAdminPassword = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resetAdminPassword>>,
+    TError,
+    { id: number; data: BodyType<ResetPasswordBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resetAdminPassword>>,
+  TError,
+  { id: number; data: BodyType<ResetPasswordBody> },
+  TContext
+> => {
+  return useMutation(getResetAdminPasswordMutationOptions(options));
+};
+
+/**
  * @summary List leads / users
  */
 export const getListUsersUrl = () => {
@@ -2430,3 +2608,413 @@ export const useDeleteKb = <
 > => {
   return useMutation(getDeleteKbMutationOptions(options));
 };
+
+/**
+ * @summary Upload a file (.txt, .md, .pdf, .docx) and create a KB entry with chunks
+ */
+export const getUploadKbUrl = () => {
+  return `/api/admin/kb/upload`;
+};
+
+export const uploadKb = async (
+  uploadKbBody: UploadKbBody,
+  options?: RequestInit,
+): Promise<KbEntry> => {
+  const formData = new FormData();
+  formData.append(`file`, uploadKbBody.file);
+  formData.append(`type`, uploadKbBody.type);
+  formData.append(`title`, uploadKbBody.title);
+  if (uploadKbBody.tags !== undefined) {
+    formData.append(`tags`, uploadKbBody.tags);
+  }
+
+  return customFetch<KbEntry>(getUploadKbUrl(), {
+    ...options,
+    method: "POST",
+    body: formData,
+  });
+};
+
+export const getUploadKbMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadKb>>,
+    TError,
+    { data: BodyType<UploadKbBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadKb>>,
+  TError,
+  { data: BodyType<UploadKbBody> },
+  TContext
+> => {
+  const mutationKey = ["uploadKb"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadKb>>,
+    { data: BodyType<UploadKbBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return uploadKb(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadKbMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadKb>>
+>;
+export type UploadKbMutationBody = BodyType<UploadKbBody>;
+export type UploadKbMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Upload a file (.txt, .md, .pdf, .docx) and create a KB entry with chunks
+ */
+export const useUploadKb = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadKb>>,
+    TError,
+    { data: BodyType<UploadKbBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uploadKb>>,
+  TError,
+  { data: BodyType<UploadKbBody> },
+  TContext
+> => {
+  return useMutation(getUploadKbMutationOptions(options));
+};
+
+/**
+ * @summary Re-chunk and re-embed all KB entries
+ */
+export const getReindexKbUrl = () => {
+  return `/api/admin/kb/reindex`;
+};
+
+export const reindexKb = async (
+  options?: RequestInit,
+): Promise<ReindexResponse> => {
+  return customFetch<ReindexResponse>(getReindexKbUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getReindexKbMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reindexKb>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof reindexKb>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["reindexKb"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof reindexKb>>,
+    void
+  > = () => {
+    return reindexKb(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReindexKbMutationResult = NonNullable<
+  Awaited<ReturnType<typeof reindexKb>>
+>;
+
+export type ReindexKbMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Re-chunk and re-embed all KB entries
+ */
+export const useReindexKb = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof reindexKb>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof reindexKb>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getReindexKbMutationOptions(options));
+};
+
+/**
+ * @summary Get the dynamic opt-in and generation form schemas
+ */
+export const getGetFormSchemasUrl = () => {
+  return `/api/admin/forms`;
+};
+
+export const getFormSchemas = async (
+  options?: RequestInit,
+): Promise<FormSchemas> => {
+  return customFetch<FormSchemas>(getGetFormSchemasUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFormSchemasQueryKey = () => {
+  return [`/api/admin/forms`] as const;
+};
+
+export const getGetFormSchemasQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFormSchemas>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getFormSchemas>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetFormSchemasQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getFormSchemas>>> = ({
+    signal,
+  }) => getFormSchemas({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFormSchemas>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFormSchemasQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFormSchemas>>
+>;
+export type GetFormSchemasQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get the dynamic opt-in and generation form schemas
+ */
+
+export function useGetFormSchemas<
+  TData = Awaited<ReturnType<typeof getFormSchemas>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getFormSchemas>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFormSchemasQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update the dynamic form schemas
+ */
+export const getUpdateFormSchemasUrl = () => {
+  return `/api/admin/forms`;
+};
+
+export const updateFormSchemas = async (
+  formSchemas: FormSchemas,
+  options?: RequestInit,
+): Promise<FormSchemas> => {
+  return customFetch<FormSchemas>(getUpdateFormSchemasUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(formSchemas),
+  });
+};
+
+export const getUpdateFormSchemasMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFormSchemas>>,
+    TError,
+    { data: BodyType<FormSchemas> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateFormSchemas>>,
+  TError,
+  { data: BodyType<FormSchemas> },
+  TContext
+> => {
+  const mutationKey = ["updateFormSchemas"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateFormSchemas>>,
+    { data: BodyType<FormSchemas> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateFormSchemas(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateFormSchemasMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateFormSchemas>>
+>;
+export type UpdateFormSchemasMutationBody = BodyType<FormSchemas>;
+export type UpdateFormSchemasMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update the dynamic form schemas
+ */
+export const useUpdateFormSchemas = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateFormSchemas>>,
+    TError,
+    { data: BodyType<FormSchemas> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateFormSchemas>>,
+  TError,
+  { data: BodyType<FormSchemas> },
+  TContext
+> => {
+  return useMutation(getUpdateFormSchemasMutationOptions(options));
+};
+
+/**
+ * @summary Public form schemas (used by landing opt-in and the generation form)
+ */
+export const getGetPublicFormSchemasUrl = () => {
+  return `/api/forms`;
+};
+
+export const getPublicFormSchemas = async (
+  options?: RequestInit,
+): Promise<FormSchemas> => {
+  return customFetch<FormSchemas>(getGetPublicFormSchemasUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetPublicFormSchemasQueryKey = () => {
+  return [`/api/forms`] as const;
+};
+
+export const getGetPublicFormSchemasQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPublicFormSchemas>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPublicFormSchemas>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPublicFormSchemasQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPublicFormSchemas>>
+  > = ({ signal }) => getPublicFormSchemas({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPublicFormSchemas>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetPublicFormSchemasQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPublicFormSchemas>>
+>;
+export type GetPublicFormSchemasQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Public form schemas (used by landing opt-in and the generation form)
+ */
+
+export function useGetPublicFormSchemas<
+  TData = Awaited<ReturnType<typeof getPublicFormSchemas>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getPublicFormSchemas>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetPublicFormSchemasQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

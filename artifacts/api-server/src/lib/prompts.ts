@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { db, promptsTable, knowledgeBaseTable } from "@workspace/db";
+import { db, promptsTable } from "@workspace/db";
 
 export const DEFAULT_PROMPTS: Record<string, string> = {
   hook: `You are BlackBull's senior short-form hook strategist. Your job is to write scroll-stopping opening lines for short video (TikTok, Reels, Shorts).
@@ -64,17 +64,3 @@ export async function saveNewPromptVersion(
   };
 }
 
-export async function getKbHotContext(modes: string[]): Promise<string> {
-  const all = await db.select().from(knowledgeBaseTable);
-  if (all.length === 0) return "";
-  const matchTags = new Set(modes);
-  const matches = all.filter((entry) => {
-    const tags = (entry.tags as string[]) || [];
-    return tags.some((t) => matchTags.has(t));
-  });
-  const chosen = matches.length > 0 ? matches : all;
-  const top = chosen.slice(0, 5);
-  return top
-    .map((e) => `### ${e.title} (${e.type})\n${e.body}`)
-    .join("\n\n");
-}

@@ -6,6 +6,7 @@ import {
   useGetMe,
   useCreateGeneration,
   useUpdateGenerationVariations,
+  useGetPublicFormSchemas,
   ApiError,
   getListGenerationsQueryKey,
   getGetGenerationQueryKey,
@@ -13,6 +14,7 @@ import {
   GenerationInputs,
   GenerationOutput,
   QuotaError,
+  FormField as FormFieldSchema,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -68,10 +70,16 @@ const MODES = [
 
 export default function Generate() {
   const { data: me } = useGetMe();
+  const { data: schemas } = useGetPublicFormSchemas();
   const createGeneration = useCreateGeneration();
   const updateGeneration = useUpdateGenerationVariations();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const genFields = (schemas?.generation ?? []).slice().sort((a, b) => a.order - b.order);
+  const [extras, setExtras] = useState<Record<string, string>>({});
+  const setExtra = (id: string, val: string) =>
+    setExtras((prev) => ({ ...prev, [id]: val }));
 
   const [mode, setMode] = useState<CreateGenerationBodyMode>(CreateGenerationBodyMode.hook_script);
   const [variations, setVariations] = useState(3);
@@ -96,6 +104,15 @@ export default function Generate() {
   });
 
   const onSubmit = (values: FormValues) => {
+    for (const f of genFields) {
+      if (f.required && !(extras[f.id] ?? "").trim()) {
+        toast({
+          variant: "destructive",
+          title: `${f.label} is required`,
+        });
+        return;
+      }
+    }
     const inputs: GenerationInputs = { topic: values.topic };
     if (values.audience) inputs.audience = values.audience;
     if (values.platform) inputs.platform = values.platform;
@@ -103,6 +120,10 @@ export default function Generate() {
     if (values.length) inputs.length = values.length;
     if (values.cta) inputs.cta = values.cta;
     if (values.transcript) inputs.transcript = values.transcript;
+    const extrasFiltered = Object.fromEntries(
+      Object.entries(extras).filter(([, v]) => v && v.trim() !== "")
+    );
+    if (Object.keys(extrasFiltered).length) inputs.extras = extrasFiltered;
 
     createGeneration.mutate(
       { data: { mode, variations, inputs } },
@@ -372,6 +393,19 @@ export default function Generate() {
                 )}
               />
 
+              {genFields.length > 0 && (
+                <div className="grid md:grid-cols-2 gap-6">
+                  {genFields.map((f) => (
+                    <DynamicGenField
+                      key={f.id}
+                      field={f}
+                      value={extras[f.id] ?? ""}
+                      onChange={(v) => setExtra(f.id, v)}
+                    />
+                  ))}
+                </div>
+              )}
+
               <div className="space-y-4">
                 <Label>Number of Variations ({variations})</Label>
                 <Slider
@@ -508,6 +542,73 @@ export default function Generate() {
         </DialogContent>
       </Dialog>
 
+    </div>
+  );
+}
+
+function DynamicGenField({
+  field,
+  value,
+  onChange,
+}: {
+  field: FormFieldSchema;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  if (field.type === "select") {
+    return (
+      <div className="space-y-2">
+        <Label htmlFor={`gen-extra-${field.id}`}>
+          {field.label}
+          {field.required ? " *" : ""}
+        </Label>
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger id={`gen-extra-${field.id}`} data-testid={`select-gen-extra-${field.id}`}>
+            <SelectValue placeholder={field.placeholder ?? "Select..."} />
+          </SelectTrigger>
+          <SelectContent>
+            {(field.options ?? []).map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
+  }
+  if (field.type === "textarea") {
+    return (
+      <div className="space-y-2 md:col-span-2">
+        <Label htmlFor={`gen-extra-${field.id}`}>
+          {field.label}
+          {field.required ? " *" : ""}
+        </Label>
+        <Textarea
+          id={`gen-extra-${field.id}`}
+          rows={3}
+          placeholder={field.placeholder ?? ""}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          data-testid={`input-gen-extra-${field.id}`}
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={`gen-extra-${field.id}`}>
+        {field.label}
+        {field.required ? " *" : ""}
+      </Label>
+      <Input
+        id={`gen-extra-${field.id}`}
+        type={field.type === "email" ? "email" : field.type === "tel" ? "tel" : "text"}
+        placeholder={field.placeholder ?? ""}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        data-testid={`input-gen-extra-${field.id}`}
+      />
     </div>
   );
 }

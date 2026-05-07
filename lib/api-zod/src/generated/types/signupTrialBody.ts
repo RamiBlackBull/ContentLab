@@ -5,6 +5,7 @@
  * ContentLab by BlackBull API
  * OpenAPI spec version: 0.1.0
  */
+import type { SignupTrialBodyFormData } from "./signupTrialBodyFormData";
 
 export interface SignupTrialBody {
   firstName: string;
@@ -16,4 +17,5 @@ export interface SignupTrialBody {
   /** @nullable */
   about?: string | null;
   password: string;
+  formData?: SignupTrialBodyFormData;
 }

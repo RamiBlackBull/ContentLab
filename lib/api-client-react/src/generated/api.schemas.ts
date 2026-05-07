@@ -52,6 +52,8 @@ export interface LandingContent {
   footerNote: string;
 }
 
+export type SignupTrialBodyFormData = { [key: string]: string };
+
 export interface SignupTrialBody {
   firstName: string;
   lastName: string;
@@ -62,6 +64,7 @@ export interface SignupTrialBody {
   /** @nullable */
   about?: string | null;
   password: string;
+  formData?: SignupTrialBodyFormData;
 }
 
 export interface LoginBody {
@@ -112,6 +115,8 @@ export interface MeResponse {
   quota: QuotaStatus;
 }
 
+export type GenerationInputsExtras = { [key: string]: string };
+
 export interface GenerationInputs {
   topic: string;
   /** @nullable */
@@ -126,6 +131,7 @@ export interface GenerationInputs {
   cta?: string | null;
   /** @nullable */
   transcript?: string | null;
+  extras?: GenerationInputsExtras;
 }
 
 export interface GenerationOutput {
@@ -261,7 +267,56 @@ export interface KbEntry {
   title: string;
   body: string;
   tags: string[];
+  /** @nullable */
+  source?: string | null;
+  /** @nullable */
+  sourceFilename?: string | null;
   createdAt: string;
+}
+
+export interface ChangePasswordBody {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ResetPasswordBody {
+  newPassword: string;
+}
+
+export interface ReindexResponse {
+  entries: number;
+  chunks: number;
+}
+
+export interface FormFieldOption {
+  label: string;
+  value: string;
+}
+
+export type FormFieldType = (typeof FormFieldType)[keyof typeof FormFieldType];
+
+export const FormFieldType = {
+  text: "text",
+  textarea: "textarea",
+  email: "email",
+  tel: "tel",
+  select: "select",
+} as const;
+
+export interface FormField {
+  id: string;
+  label: string;
+  type: FormFieldType;
+  /** @nullable */
+  placeholder?: string | null;
+  required: boolean;
+  order: number;
+  options?: FormFieldOption[];
+}
+
+export interface FormSchemas {
+  optIn: FormField[];
+  generation: FormField[];
 }
 
 export interface CreateKbBody {
@@ -281,3 +336,11 @@ export interface UpdateKbBody {
   /** @nullable */
   tags?: string[] | null;
 }
+
+export type UploadKbBody = {
+  file: Blob;
+  type: string;
+  title: string;
+  /** Comma-separated tag list */
+  tags?: string;
+};

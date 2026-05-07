@@ -11,17 +11,21 @@ import {
   hashPassword,
   publicUser,
   requireUser,
-  type AuthedUserRequest,
   verifyPassword,
 } from "../lib/auth";
 import { computeQuota } from "../lib/quota";
-import { getLanding } from "../lib/settings";
+import { getFormSchemas, getLanding } from "../lib/settings";
 
 const router: IRouter = Router();
 
 router.get("/landing", async (_req, res): Promise<void> => {
   const landing = await getLanding();
   res.json(landing);
+});
+
+router.get("/forms", async (_req, res): Promise<void> => {
+  const forms = await getFormSchemas();
+  res.json(forms);
 });
 
 router.post("/auth/signup-trial", async (req, res): Promise<void> => {
@@ -54,6 +58,7 @@ router.post("/auth/signup-trial", async (req, res): Promise<void> => {
       phone: data.phone,
       businessName: data.businessName ?? null,
       about: data.about ?? null,
+      formData: data.formData ?? {},
     })
     .returning();
   const token = await createUserSession(created!.id);

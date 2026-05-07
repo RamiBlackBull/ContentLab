@@ -345,6 +345,60 @@ paths:
         "204":
           description: Deleted
 
+  /admin/admins/me/password:
+    post:
+      operationId: changeAdminPassword
+      tags: [admin]
+      summary: Change own password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordBody"
+      responses:
+        "204":
+          description: OK
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Wrong current password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/admins/{id}/password:
+    post:
+      operationId: resetAdminPassword
+      tags: [admin]
+      summary: Reset another admin's password
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordBody"
+      responses:
+        "204":
+          description: OK
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /admin/users:
     get:
       operationId: listUsers
@@ -568,6 +622,99 @@ paths:
         "204":
           description: Deleted
 
+  /admin/kb/upload:
+    post:
+      operationId: uploadKb
+      tags: [admin]
+      summary: Upload a file (.txt, .md, .pdf, .docx) and create a KB entry with chunks
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                type:
+                  type: string
+                title:
+                  type: string
+                tags:
+                  type: string
+                  description: Comma-separated tag list
+              required: [file, type, title]
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KbEntry"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /admin/kb/reindex:
+    post:
+      operationId: reindexKb
+      tags: [admin]
+      summary: Re-chunk and re-embed all KB entries
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReindexResponse"
+
+  /admin/forms:
+    get:
+      operationId: getFormSchemas
+      tags: [admin]
+      summary: Get the dynamic opt-in and generation form schemas
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormSchemas"
+    put:
+      operationId: updateFormSchemas
+      tags: [admin]
+      summary: Update the dynamic form schemas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormSchemas"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormSchemas"
+
+  /forms:
+    get:
+      operationId: getPublicFormSchemas
+      tags: [auth]
+      summary: Public form schemas (used by landing opt-in and the generation form)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormSchemas"
+
 components:
   schemas:
     HealthStatus:
@@ -647,6 +794,10 @@ components:
         about:
           type: ["string", "null"]
         password: { type: string }
+        formData:
+          type: object
+          additionalProperties:
+            type: string
       required: [firstName, lastName, email, phone, password]
 
     LoginBody:
@@ -724,6 +875,10 @@ components:
           type: ["string", "null"]
         transcript:
           type: ["string", "null"]
+        extras:
+          type: object
+          additionalProperties:
+            type: string
       required: [topic]
 
     GenerationOutput:
@@ -914,10 +1069,72 @@ components:
         tags:
           type: array
           items: { type: string }
+        source:
+          type: ["string", "null"]
+        sourceFilename:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time
       required: [id, type, title, body, tags, createdAt]
+
+    ChangePasswordBody:
+      type: object
+      properties:
+        currentPassword: { type: string }
+        newPassword: { type: string }
+      required: [currentPassword, newPassword]
+
+    ResetPasswordBody:
+      type: object
+      properties:
+        newPassword: { type: string }
+      required: [newPassword]
+
+    ReindexResponse:
+      type: object
+      properties:
+        entries: { type: integer }
+        chunks: { type: integer }
+      required: [entries, chunks]
+
+    FormFieldOption:
+      type: object
+      properties:
+        label: { type: string }
+        value: { type: string }
+      required: [label, value]
+
+    FormField:
+      type: object
+      properties:
+        id: { type: string }
+        label: { type: string }
+        type:
+          type: string
+          enum: [text, textarea, email, tel, select]
+        placeholder:
+          type: ["string", "null"]
+        required: { type: boolean }
+        order: { type: integer }
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormFieldOption"
+      required: [id, label, type, required, order]
+
+    FormSchemas:
+      type: object
+      properties:
+        optIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormField"
+        generation:
+          type: array
+          items:
+            $ref: "#/components/schemas/FormField"
+      required: [optIn, generation]
 
     CreateKbBody:
       type: object

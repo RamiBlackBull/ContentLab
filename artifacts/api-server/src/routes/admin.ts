@@ -1,5 +1,6 @@
-import { Router, type IRouter } from "express";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { Router, type IRouter, type RequestHandler } from "express";
+import multer from "multer";
+import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import {
   db,
   adminsTable,
@@ -7,6 +8,7 @@ import {
   generationsTable,
   promptsTable,
   knowledgeBaseTable,
+  kbChunksTable,
 } from "@workspace/db";
 import {
   LoginBody,
@@ -22,19 +24,24 @@ import {
   UpdateKbParams,
   DeleteKbParams,
   DeleteAdminParams,
+  ChangeAdminPasswordBody,
+  ResetAdminPasswordBody,
+  ResetAdminPasswordParams,
+  UpdateFormSchemasBody,
 } from "@workspace/api-zod";
 import {
   createAdminSession,
   hashPassword,
   requireAdmin,
   verifyPassword,
-  type AuthedAdminRequest,
 } from "../lib/auth";
 import {
   getLanding,
   getSettings,
   saveLanding,
   saveSettings,
+  getFormSchemas,
+  saveFormSchemas,
   DEFAULT_SETTINGS,
 } from "../lib/settings";
 import {
@@ -42,8 +49,10 @@ import {
   saveNewPromptVersion,
 } from "../lib/prompts";
 import { generate } from "../lib/generate";
+import { reindexEntry, reindexAll, parseFileBuffer } from "../lib/kb";
 
 const router: IRouter = Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 router.post("/admin/auth/login", async (req, res): Promise<void> => {
   const parsed = LoginBody.safeParse(req.body);
@@ -115,6 +124,10 @@ router.post("/admin/admins", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  if (parsed.data.password.length < 8) {
+    res.status(400).json({ error: "Password must be at least 8 characters" });
+    return;
+  }
   const passwordHash = await hashPassword(parsed.data.password);
   const [created] = await db
     .insert(adminsTable)
@@ -138,7 +151,76 @@ router.delete("/admin/admins/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  if (params.data.id === req.admin!.id) {
+    res.status(400).json({ error: "You cannot remove your own account" });
+    return;
+  }
+  const [{ remaining }] = await db
+    .select({ remaining: sql<number>`count(*)::int` })
+    .from(adminsTable)
+    .where(ne(adminsTable.id, params.data.id));
+  if ((remaining ?? 0) === 0) {
+    res.status(400).json({ error: "Cannot remove the last admin" });
+    return;
+  }
   await db.delete(adminsTable).where(eq(adminsTable.id, params.data.id));
+  res.sendStatus(204);
+});
+
+router.post("/admin/admins/me/password", async (req, res): Promise<void> => {
+  const parsed = ChangeAdminPasswordBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (parsed.data.newPassword.length < 8) {
+    res.status(400).json({ error: "New password must be at least 8 characters" });
+    return;
+  }
+  const ok = await verifyPassword(parsed.data.currentPassword, req.admin!.passwordHash);
+  if (!ok) {
+    res.status(401).json({ error: "Current password is incorrect" });
+    return;
+  }
+  const passwordHash = await hashPassword(parsed.data.newPassword);
+  await db
+    .update(adminsTable)
+    .set({ passwordHash })
+    .where(eq(adminsTable.id, req.admin!.id));
+  res.sendStatus(204);
+});
+
+router.post("/admin/admins/:id/password", async (req, res): Promise<void> => {
+  const params = ResetAdminPasswordParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const body = ResetAdminPasswordBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+  if (body.data.newPassword.length < 8) {
+    res.status(400).json({ error: "New password must be at least 8 characters" });
+    return;
+  }
+  if (params.data.id === req.admin!.id) {
+    res
+      .status(403)
+      .json({ error: "Use the change-password endpoint to update your own password." });
+    return;
+  }
+  const passwordHash = await hashPassword(body.data.newPassword);
+  const [updated] = await db
+    .update(adminsTable)
+    .set({ passwordHash })
+    .where(eq(adminsTable.id, params.data.id))
+    .returning();
+  if (!updated) {
+    res.status(404).json({ error: "Admin not found" });
+    return;
+  }
   res.sendStatus(204);
 });
 
@@ -345,21 +427,49 @@ router.put("/admin/landing", async (req, res): Promise<void> => {
   res.json(saved);
 });
 
+router.get("/admin/forms", async (_req, res): Promise<void> => {
+  const forms = await getFormSchemas();
+  res.json(forms);
+});
+
+router.put("/admin/forms", async (req, res): Promise<void> => {
+  const body = UpdateFormSchemasBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+  const saved = await saveFormSchemas(body.data);
+  res.json(saved);
+});
+
+function serializeKb(k: typeof knowledgeBaseTable.$inferSelect): {
+  id: number;
+  type: string;
+  title: string;
+  body: string;
+  tags: string[];
+  source: string | null;
+  sourceFilename: string | null;
+  createdAt: string;
+} {
+  return {
+    id: k.id,
+    type: k.type,
+    title: k.title,
+    body: k.body,
+    tags: ((k.tags as unknown) as string[]) ?? [],
+    source: k.source ?? null,
+    sourceFilename: k.sourceFilename ?? null,
+    createdAt: k.createdAt.toISOString(),
+  };
+}
+
 router.get("/admin/kb", async (_req, res): Promise<void> => {
   const rows = await db
     .select()
     .from(knowledgeBaseTable)
     .orderBy(desc(knowledgeBaseTable.createdAt));
-  res.json(
-    rows.map((k) => ({
-      id: k.id,
-      type: k.type,
-      title: k.title,
-      body: k.body,
-      tags: (k.tags as string[]) ?? [],
-      createdAt: k.createdAt.toISOString(),
-    })),
-  );
+  res.json(rows.map(serializeKb));
 });
 
 router.post("/admin/kb", async (req, res): Promise<void> => {
@@ -375,16 +485,65 @@ router.post("/admin/kb", async (req, res): Promise<void> => {
       title: body.data.title,
       body: body.data.body,
       tags: body.data.tags,
+      source: "paste",
     })
     .returning();
-  res.status(201).json({
-    id: created!.id,
-    type: created!.type,
-    title: created!.title,
-    body: created!.body,
-    tags: (created!.tags as string[]) ?? [],
-    createdAt: created!.createdAt.toISOString(),
-  });
+  await reindexEntry(created!.id);
+  res.status(201).json(serializeKb(created!));
+});
+
+router.post(
+  "/admin/kb/upload",
+  upload.single("file") as RequestHandler,
+  async (req, res): Promise<void> => {
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: "Missing file" });
+      return;
+    }
+    const type = (req.body?.type as string | undefined) ?? "doc";
+    const title = (req.body?.title as string | undefined) ?? file.originalname;
+    const tagsRaw = (req.body?.tags as string | undefined) ?? "";
+    const tags = tagsRaw
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
+    let extracted: string;
+    try {
+      extracted = await parseFileBuffer(file.originalname, file.buffer);
+    } catch (err) {
+      req.log.error({ err, filename: file.originalname }, "file parse failed");
+      res
+        .status(400)
+        .json({ error: `Could not parse file: ${(err as Error).message}` });
+      return;
+    }
+    if (!extracted.trim()) {
+      res.status(400).json({ error: "File contained no extractable text" });
+      return;
+    }
+    const [created] = await db
+      .insert(knowledgeBaseTable)
+      .values({
+        type,
+        title,
+        body: extracted,
+        tags,
+        source: "upload",
+        sourceFilename: file.originalname,
+      })
+      .returning();
+    await reindexEntry(created!.id);
+    res.status(201).json(serializeKb(created!));
+  },
+);
+
+router.post("/admin/kb/reindex", async (_req, res): Promise<void> => {
+  const chunks = await reindexAll();
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(knowledgeBaseTable);
+  res.json({ entries: count ?? 0, chunks });
 });
 
 router.patch("/admin/kb/:id", async (req, res): Promise<void> => {
@@ -412,14 +571,10 @@ router.patch("/admin/kb/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Not found" });
     return;
   }
-  res.json({
-    id: row.id,
-    type: row.type,
-    title: row.title,
-    body: row.body,
-    tags: (row.tags as string[]) ?? [],
-    createdAt: row.createdAt.toISOString(),
-  });
+  if (body.data.body != null || body.data.title != null) {
+    await reindexEntry(row.id);
+  }
+  res.json(serializeKb(row));
 });
 
 router.delete("/admin/kb/:id", async (req, res): Promise<void> => {
@@ -428,6 +583,7 @@ router.delete("/admin/kb/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  await db.delete(kbChunksTable).where(eq(kbChunksTable.entryId, params.data.id));
   await db.delete(knowledgeBaseTable).where(eq(knowledgeBaseTable.id, params.data.id));
   res.sendStatus(204);
 });

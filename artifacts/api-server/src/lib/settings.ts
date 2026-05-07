@@ -58,6 +58,48 @@ export const DEFAULT_LANDING = {
 
 export type LandingValue = typeof DEFAULT_LANDING;
 
+export interface FormFieldOption {
+  label: string;
+  value: string;
+}
+export interface FormField {
+  id: string;
+  label: string;
+  type: "text" | "textarea" | "email" | "tel" | "select";
+  placeholder?: string | null;
+  required: boolean;
+  order: number;
+  options?: FormFieldOption[];
+}
+export interface FormSchemasValue {
+  optIn: FormField[];
+  generation: FormField[];
+}
+
+export const DEFAULT_FORM_SCHEMAS: FormSchemasValue = {
+  optIn: [
+    { id: "instagram", label: "Instagram handle", type: "text", placeholder: "@yourbrand", required: false, order: 1 },
+    { id: "monthlyContent", label: "How many posts/videos per month?", type: "text", placeholder: "e.g. 12", required: false, order: 2 },
+  ],
+  generation: [
+    {
+      id: "industry",
+      label: "Industry / niche",
+      type: "select",
+      required: false,
+      order: 1,
+      options: [
+        { label: "DTC / e-commerce", value: "dtc" },
+        { label: "SaaS / B2B", value: "saas" },
+        { label: "Creator / personal brand", value: "creator" },
+        { label: "Coaching / services", value: "coaching" },
+        { label: "Other", value: "other" },
+      ],
+    },
+    { id: "goal", label: "Primary goal of this piece", type: "text", placeholder: "e.g. drive sign-ups", required: false, order: 2 },
+  ],
+};
+
 export async function getSettings(): Promise<SettingsValue> {
   const [row] = await db
     .select()
@@ -106,4 +148,37 @@ export async function saveLanding(value: LandingValue): Promise<LandingValue> {
     await db.insert(settingsTable).values({ key: "landing", value });
   }
   return value;
+}
+
+export async function getFormSchemas(): Promise<FormSchemasValue> {
+  const [row] = await db
+    .select()
+    .from(settingsTable)
+    .where(eq(settingsTable.key, "forms"));
+  if (!row) return DEFAULT_FORM_SCHEMAS;
+  const stored = row.value as Partial<FormSchemasValue>;
+  return {
+    optIn: Array.isArray(stored.optIn) ? stored.optIn : DEFAULT_FORM_SCHEMAS.optIn,
+    generation: Array.isArray(stored.generation) ? stored.generation : DEFAULT_FORM_SCHEMAS.generation,
+  };
+}
+
+export async function saveFormSchemas(value: FormSchemasValue): Promise<FormSchemasValue> {
+  const sanitized: FormSchemasValue = {
+    optIn: value.optIn.map((f, i) => ({ ...f, order: i + 1 })),
+    generation: value.generation.map((f, i) => ({ ...f, order: i + 1 })),
+  };
+  const [existing] = await db
+    .select()
+    .from(settingsTable)
+    .where(eq(settingsTable.key, "forms"));
+  if (existing) {
+    await db
+      .update(settingsTable)
+      .set({ value: sanitized, updatedAt: new Date() })
+      .where(eq(settingsTable.key, "forms"));
+  } else {
+    await db.insert(settingsTable).values({ key: "forms", value: sanitized });
+  }
+  return sanitized;
 }

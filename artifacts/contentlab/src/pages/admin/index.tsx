@@ -15,18 +15,28 @@ import {
   useCreateKb,
   useUpdateKb,
   useDeleteKb,
+  useUploadKb,
+  useReindexKb,
   useListAdmins,
   useCreateAdmin,
   useDeleteAdmin,
+  useChangeAdminPassword,
+  useResetAdminPassword,
+  useGetFormSchemas,
+  useUpdateFormSchemas,
   getListPromptsQueryKey,
   getGetSettingsQueryKey,
   getGetAdminLandingQueryKey,
   getListKbQueryKey,
   getListAdminsQueryKey,
+  getGetFormSchemasQueryKey,
   GenerationOutput,
   Settings,
   LandingContent,
   KbEntry,
+  FormField,
+  FormSchemas,
+  FormFieldType,
 } from "@workspace/api-client-react";
 import { removeAdminToken } from "@/lib/auth";
 import { useQueryClient } from "@tanstack/react-query";
@@ -44,7 +54,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { LogOut, Plus, Trash2, Download, CheckCircle2, Loader2, Edit } from "lucide-react";
+import { LogOut, Plus, Trash2, Download, CheckCircle2, Loader2, Edit, KeyRound, Upload, RefreshCw, GripVertical, ArrowUp, ArrowDown } from "lucide-react";
 
 export default function AdminIndex() {
   const [, setLocation] = useLocation();
@@ -73,6 +83,7 @@ export default function AdminIndex() {
             <TabsTrigger value="settings">Settings</TabsTrigger>
             <TabsTrigger value="landing">Landing Page</TabsTrigger>
             <TabsTrigger value="kb">Knowledge Base</TabsTrigger>
+            <TabsTrigger value="forms">Forms</TabsTrigger>
             <TabsTrigger value="admins">Admins</TabsTrigger>
           </TabsList>
 
@@ -82,6 +93,7 @@ export default function AdminIndex() {
           <TabsContent value="settings"><SettingsTab /></TabsContent>
           <TabsContent value="landing"><LandingTab /></TabsContent>
           <TabsContent value="kb"><KbTab /></TabsContent>
+          <TabsContent value="forms"><FormsTab /></TabsContent>
           <TabsContent value="admins"><AdminsTab /></TabsContent>
         </Tabs>
       </main>
@@ -635,8 +647,26 @@ function KbTab() {
   const createKb = useCreateKb();
   const updateKb = useUpdateKb();
   const deleteKb = useDeleteKb();
+  const reindexKb = useReindexKb();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+
+  const handleReindex = () => {
+    reindexKb.mutate(undefined, {
+      onSuccess: (res) => {
+        toast({ title: "Reindex complete", description: `${res.entries} entries · ${res.chunks} chunks` });
+        queryClient.invalidateQueries({ queryKey: getListKbQueryKey() });
+      },
+      onError: (err) =>
+        toast({
+          variant: "destructive",
+          title: "Reindex failed",
+          description: err instanceof Error ? err.message : undefined,
+        }),
+    });
+  };
+  const refreshList = () =>
+    queryClient.invalidateQueries({ queryKey: getListKbQueryKey() });
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -706,9 +736,16 @@ function KbTab() {
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-xl font-bold">Knowledge Base</h2>
-          <p className="text-muted-foreground text-sm">System context used automatically by the LLM based on tag matching.</p>
+          <p className="text-muted-foreground text-sm">Hybrid retrieval: relevant chunks are matched semantically and by tag for every generation.</p>
         </div>
-        <Button onClick={handleOpenNew}><Plus className="mr-2 h-4 w-4" /> Add Entry</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleReindex} disabled={reindexKb.isPending} data-testid="button-reindex">
+            {reindexKb.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+            Reindex All
+          </Button>
+          <KbUploadDialog onUploaded={refreshList} />
+          <Button onClick={handleOpenNew}><Plus className="mr-2 h-4 w-4" /> Add Entry</Button>
+        </div>
       </div>
 
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -737,6 +774,11 @@ function KbTab() {
                 </div>
               </div>
               <CardTitle className="text-lg">{item.title}</CardTitle>
+              {item.source === "upload" && item.sourceFilename && (
+                <p className="text-xs text-zinc-500 flex items-center gap-1 mt-1">
+                  <Upload className="h-3 w-3" /> {item.sourceFilename}
+                </p>
+              )}
             </CardHeader>
             <CardContent className="flex-1">
               <p className="text-sm text-zinc-500 line-clamp-4">{item.body}</p>
@@ -799,11 +841,63 @@ function AdminsTab() {
   const { data: admins } = useListAdmins();
   const createAdmin = useCreateAdmin();
   const deleteAdmin = useDeleteAdmin();
+  const changePassword = useChangeAdminPassword();
+  const resetPassword = useResetAdminPassword();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", password: "" });
+
+  const [pw, setPw] = useState({ currentPassword: "", newPassword: "" });
+  const [resetTarget, setResetTarget] = useState<{ id: number; name: string } | null>(null);
+  const [resetPw, setResetPw] = useState("");
+
+  const handleChangeMyPassword = () => {
+    if (pw.newPassword.length < 8) {
+      toast({ variant: "destructive", title: "New password must be at least 8 characters" });
+      return;
+    }
+    changePassword.mutate(
+      { data: pw },
+      {
+        onSuccess: () => {
+          toast({ title: "Password updated" });
+          setPw({ currentPassword: "", newPassword: "" });
+        },
+        onError: (err) =>
+          toast({
+            variant: "destructive",
+            title: "Update failed",
+            description: err instanceof Error ? err.message : undefined,
+          }),
+      }
+    );
+  };
+
+  const handleResetPassword = () => {
+    if (!resetTarget) return;
+    if (resetPw.length < 8) {
+      toast({ variant: "destructive", title: "Password must be at least 8 characters" });
+      return;
+    }
+    resetPassword.mutate(
+      { id: resetTarget.id, data: { newPassword: resetPw } },
+      {
+        onSuccess: () => {
+          toast({ title: `Password reset for ${resetTarget.name}` });
+          setResetTarget(null);
+          setResetPw("");
+        },
+        onError: (err) =>
+          toast({
+            variant: "destructive",
+            title: "Reset failed",
+            description: err instanceof Error ? err.message : undefined,
+          }),
+      }
+    );
+  };
 
   const handleCreate = () => {
     createAdmin.mutate(
@@ -833,7 +927,43 @@ function AdminsTab() {
   };
 
   return (
-    <Card className="max-w-4xl">
+    <div className="space-y-6 max-w-4xl">
+    <Card>
+      <CardHeader className="border-b pb-4">
+        <CardTitle>My Account · Change Password</CardTitle>
+      </CardHeader>
+      <CardContent className="grid md:grid-cols-3 gap-4 pt-6 items-end">
+        <div className="space-y-2">
+          <Label>Current password</Label>
+          <Input
+            type="password"
+            value={pw.currentPassword}
+            onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })}
+            data-testid="input-current-password"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label>New password</Label>
+          <Input
+            type="password"
+            value={pw.newPassword}
+            onChange={(e) => setPw({ ...pw, newPassword: e.target.value })}
+            data-testid="input-new-password"
+          />
+        </div>
+        <Button
+          onClick={handleChangeMyPassword}
+          disabled={changePassword.isPending || !pw.currentPassword || !pw.newPassword}
+          data-testid="button-change-password"
+        >
+          {changePassword.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <KeyRound className="mr-2 h-4 w-4" />
+          Update Password
+        </Button>
+      </CardContent>
+    </Card>
+
+    <Card>
       <CardHeader className="flex flex-row items-center justify-between border-b pb-4">
         <CardTitle>System Administrators</CardTitle>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -872,7 +1002,16 @@ function AdminsTab() {
                 <TableCell className="font-medium">{admin.name}</TableCell>
                 <TableCell>{admin.email}</TableCell>
                 <TableCell>{format(new Date(admin.createdAt), "MMM d, yyyy")}</TableCell>
-                <TableCell>
+                <TableCell className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Reset password"
+                    onClick={() => { setResetTarget({ id: admin.id, name: admin.name }); setResetPw(""); }}
+                    data-testid={`button-reset-password-${admin.id}`}
+                  >
+                    <KeyRound className="h-4 w-4" />
+                  </Button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10">
@@ -897,5 +1036,312 @@ function AdminsTab() {
         </Table>
       </CardContent>
     </Card>
+
+    <Dialog open={!!resetTarget} onOpenChange={(o) => { if (!o) setResetTarget(null); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reset Password{resetTarget ? ` for ${resetTarget.name}` : ""}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 mt-4">
+          <div className="space-y-2">
+            <Label>New password</Label>
+            <Input
+              type="password"
+              value={resetPw}
+              onChange={(e) => setResetPw(e.target.value)}
+              data-testid="input-reset-password"
+            />
+            <p className="text-xs text-zinc-500">Minimum 8 characters. Share securely with the admin.</p>
+          </div>
+          <Button
+            onClick={handleResetPassword}
+            disabled={resetPassword.isPending || resetPw.length < 8}
+            className="w-full"
+            data-testid="button-confirm-reset-password"
+          >
+            {resetPassword.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Set New Password
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+    </div>
+  );
+}
+
+function KbUploadDialog({ onUploaded }: { onUploaded: () => void }) {
+  const uploadKb = useUploadKb();
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [type, setType] = useState("hook_bank");
+  const [title, setTitle] = useState("");
+  const [tags, setTags] = useState("");
+
+  const handleSubmit = () => {
+    if (!file) return;
+    uploadKb.mutate(
+      { data: { file, type, title: title || file.name, tags } },
+      {
+        onSuccess: () => {
+          toast({ title: "File uploaded and indexed" });
+          setOpen(false);
+          setFile(null);
+          setTitle("");
+          setTags("");
+          onUploaded();
+        },
+        onError: (err) =>
+          toast({
+            variant: "destructive",
+            title: "Upload failed",
+            description: err instanceof Error ? err.message : undefined,
+          }),
+      }
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" data-testid="button-upload-kb">
+          <Upload className="mr-2 h-4 w-4" /> Upload File
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Upload Knowledge File</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4 mt-4">
+          <div className="space-y-2">
+            <Label>File (.txt, .md, .pdf, .docx — max 20 MB)</Label>
+            <Input
+              type="file"
+              accept=".txt,.md,.pdf,.docx"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              data-testid="input-kb-file"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Type</Label>
+              <Select value={type} onValueChange={setType}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="hook_bank">Hook Bank</SelectItem>
+                  <SelectItem value="style_guide">Style Guide</SelectItem>
+                  <SelectItem value="ad_copy_template">Ad Copy Template</SelectItem>
+                  <SelectItem value="script_framework">Script Framework</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Title (optional)</Label>
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Defaults to filename" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label>Tags (comma separated)</Label>
+            <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="e.g. hook, dtc, ugc" />
+          </div>
+          <Button onClick={handleSubmit} disabled={!file || uploadKb.isPending} className="w-full">
+            {uploadKb.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Upload &amp; Index
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FormsTab() {
+  const { data: schemas } = useGetFormSchemas();
+  const updateSchemas = useUpdateFormSchemas();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const [form, setForm] = useState<FormSchemas | null>(null);
+
+  useMemo(() => {
+    if (schemas && !form) setForm(schemas);
+  }, [schemas, form]);
+
+  if (!form) return null;
+
+  const handleSave = () => {
+    updateSchemas.mutate(
+      { data: form },
+      {
+        onSuccess: (res) => {
+          toast({ title: "Forms saved" });
+          setForm(res);
+          queryClient.invalidateQueries({ queryKey: getGetFormSchemasQueryKey() });
+        },
+        onError: (err) =>
+          toast({
+            variant: "destructive",
+            title: "Save failed",
+            description: err instanceof Error ? err.message : undefined,
+          }),
+      }
+    );
+  };
+
+  const updateField = (key: "optIn" | "generation", idx: number, patch: Partial<FormField>) => {
+    const arr = [...form[key]];
+    arr[idx] = { ...arr[idx], ...patch };
+    setForm({ ...form, [key]: arr });
+  };
+  const removeField = (key: "optIn" | "generation", idx: number) => {
+    const arr = [...form[key]];
+    arr.splice(idx, 1);
+    setForm({ ...form, [key]: arr });
+  };
+  const moveField = (key: "optIn" | "generation", idx: number, dir: -1 | 1) => {
+    const arr = [...form[key]];
+    const j = idx + dir;
+    if (j < 0 || j >= arr.length) return;
+    [arr[idx], arr[j]] = [arr[j], arr[idx]];
+    setForm({ ...form, [key]: arr });
+  };
+  const addField = (key: "optIn" | "generation") => {
+    const next: FormField = {
+      id: `field_${Date.now()}`,
+      label: "New field",
+      type: "text",
+      placeholder: "",
+      required: false,
+      order: form[key].length + 1,
+    };
+    setForm({ ...form, [key]: [...form[key], next] });
+  };
+  const updateOption = (key: "optIn" | "generation", idx: number, optIdx: number, patch: { label?: string; value?: string }) => {
+    const arr = [...form[key]];
+    const opts = [...(arr[idx].options ?? [])];
+    opts[optIdx] = { ...opts[optIdx], ...patch };
+    arr[idx] = { ...arr[idx], options: opts };
+    setForm({ ...form, [key]: arr });
+  };
+  const removeOption = (key: "optIn" | "generation", idx: number, optIdx: number) => {
+    const arr = [...form[key]];
+    const opts = [...(arr[idx].options ?? [])];
+    opts.splice(optIdx, 1);
+    arr[idx] = { ...arr[idx], options: opts };
+    setForm({ ...form, [key]: arr });
+  };
+  const addOption = (key: "optIn" | "generation", idx: number) => {
+    const arr = [...form[key]];
+    const opts = [...(arr[idx].options ?? []), { label: "Option", value: "option" }];
+    arr[idx] = { ...arr[idx], options: opts };
+    setForm({ ...form, [key]: arr });
+  };
+
+  const renderSection = (key: "optIn" | "generation", title: string, description: string) => (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {form[key].length === 0 && (
+          <p className="text-sm text-muted-foreground italic">No extra fields. Click "Add Field" below.</p>
+        )}
+        {form[key].map((f, i) => (
+          <div key={i} className="border rounded-md p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <GripVertical className="h-4 w-4 text-zinc-400" />
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveField(key, i, -1)} disabled={i === 0}>
+                <ArrowUp className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moveField(key, i, 1)} disabled={i === form[key].length - 1}>
+                <ArrowDown className="h-4 w-4" />
+              </Button>
+              <span className="text-xs text-zinc-500 ml-2">#{i + 1}</span>
+              <div className="ml-auto">
+                <Button variant="ghost" size="icon" className="text-destructive h-7 w-7" onClick={() => removeField(key, i)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+            <div className="grid md:grid-cols-3 gap-3">
+              <div className="space-y-2">
+                <Label>ID</Label>
+                <Input value={f.id} onChange={(e) => updateField(key, i, { id: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Label</Label>
+                <Input value={f.label} onChange={(e) => updateField(key, i, { label: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Type</Label>
+                <Select value={f.type} onValueChange={(v) => updateField(key, i, { type: v as FormFieldType })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="text">Text</SelectItem>
+                    <SelectItem value="textarea">Textarea</SelectItem>
+                    <SelectItem value="email">Email</SelectItem>
+                    <SelectItem value="tel">Phone</SelectItem>
+                    <SelectItem value="select">Select</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Placeholder</Label>
+                <Input value={f.placeholder ?? ""} onChange={(e) => updateField(key, i, { placeholder: e.target.value })} />
+              </div>
+              <div className="flex items-end gap-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={f.required}
+                    onChange={(e) => updateField(key, i, { required: e.target.checked })}
+                  />
+                  Required
+                </label>
+              </div>
+            </div>
+            {f.type === "select" && (
+              <div className="space-y-2 mt-2 border-t pt-3">
+                <Label>Options</Label>
+                {(f.options ?? []).map((o, oi) => (
+                  <div key={oi} className="flex gap-2 items-center">
+                    <Input placeholder="Label" value={o.label} onChange={(e) => updateOption(key, i, oi, { label: e.target.value })} />
+                    <Input placeholder="Value" value={o.value} onChange={(e) => updateOption(key, i, oi, { value: e.target.value })} />
+                    <Button variant="ghost" size="icon" className="text-destructive" onClick={() => removeOption(key, i, oi)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={() => addOption(key, i)}>
+                  <Plus className="h-3 w-3 mr-2" /> Add option
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+        <Button variant="outline" onClick={() => addField(key)}>
+          <Plus className="h-4 w-4 mr-2" /> Add Field
+        </Button>
+      </CardContent>
+    </Card>
+  );
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h2 className="text-xl font-bold">Form Builder</h2>
+        <p className="text-sm text-muted-foreground">
+          Add extra fields to your opt-in (landing) form and generation form. Standard fields like name, email, password, topic and platform are always shown.
+        </p>
+      </div>
+      {renderSection("optIn", "Opt-In Form (Landing Page)", "Captured at signup and stored on the user record.")}
+      {renderSection("generation", "Generation Form (App)", "Sent as additional context with each generation request.")}
+      <div className="sticky bottom-6 flex justify-end">
+        <Button size="lg" onClick={handleSave} disabled={updateSchemas.isPending} className="shadow-lg">
+          {updateSchemas.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Publish Forms
+        </Button>
+      </div>
+    </div>
   );
 }

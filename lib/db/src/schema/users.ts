@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, boolean, jsonb } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -9,6 +9,7 @@ export const usersTable = pgTable("users", {
   phone: text("phone").notNull(),
   businessName: text("business_name"),
   about: text("about"),
+  formData: jsonb("form_data").notNull().default({}),
   trialStartedAt: timestamp("trial_started_at", { withTimezone: true }).notNull().defaultNow(),
   hasSubscription: boolean("has_subscription").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
