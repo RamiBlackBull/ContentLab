@@ -50,6 +50,7 @@ import {
 } from "../lib/prompts";
 import { generate } from "../lib/generate";
 import { reindexEntry, reindexAll, parseFileBuffer } from "../lib/kb";
+import { adminAuth } from "../lib/sso";
 
 const router: IRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -60,16 +61,11 @@ router.post("/admin/auth/login", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [admin] = await db
-    .select()
-    .from(adminsTable)
-    .where(eq(adminsTable.email, parsed.data.email.toLowerCase()));
+  const admin = await adminAuth.verifyAdminCredentials(
+    parsed.data.email,
+    parsed.data.password,
+  );
   if (!admin) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
-  const ok = await verifyPassword(parsed.data.password, admin.passwordHash);
-  if (!ok) {
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }

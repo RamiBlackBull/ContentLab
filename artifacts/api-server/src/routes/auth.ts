@@ -15,6 +15,7 @@ import {
 } from "../lib/auth";
 import { computeQuota } from "../lib/quota";
 import { getFormSchemas, getLanding } from "../lib/settings";
+import { userAuth } from "../lib/sso";
 
 const router: IRouter = Router();
 
@@ -71,16 +72,11 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [user] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.email, parsed.data.email.toLowerCase()));
+  const user = await userAuth.verifyUserCredentials(
+    parsed.data.email,
+    parsed.data.password,
+  );
   if (!user) {
-    res.status(401).json({ error: "Invalid credentials" });
-    return;
-  }
-  const ok = await verifyPassword(parsed.data.password, user.passwordHash);
-  if (!ok) {
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }

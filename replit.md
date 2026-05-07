@@ -27,6 +27,20 @@ A hook / script / ad-copy generator built as a lead magnet for BlackBull Marketi
 - DB schema (single source of truth): `lib/db/src/schema/*.ts`
 - API contract (single source of truth): `lib/api-spec/openapi.yaml`
 
+## First-admin bootstrap
+
+On startup, `lib/bootstrap.ts` checks the `admins` table; if empty it auto-creates one super-admin from env (with safe defaults so a fresh deployment never locks itself out of `/admin/login`):
+
+- `BOOTSTRAP_ADMIN_EMAIL` (default `admin@blackbull.local`)
+- `BOOTSTRAP_ADMIN_PASSWORD` (default `changeme-on-first-login` — **change immediately**)
+- `BOOTSTRAP_ADMIN_NAME` (default `BlackBull Admin`)
+
+Once one admin exists, the bootstrap is a no-op. Use the admin console to add/remove additional admins.
+
+## Auth adapters (SSO swap point)
+
+`lib/sso.ts` wraps user and admin credential verification behind `UserAuthAdapter` / `AdminAuthAdapter` interfaces. The current implementation is local bcrypt; swapping to BlackBull Marketplace SSO is a one-file change — implement the interface, export `userAuth`/`adminAuth`, and login routes pick it up unchanged.
+
 ## Architecture decisions
 
 - **Hybrid KB retrieval, no embedding API**: `lib/kb.ts` chunks every entry into `kb_chunks` (cascade-deleted with the parent), computes a TF-IDF "embedding" per chunk, and at query time scores cosine similarity for semantic retrieval *plus* a tag-diverse sample matched on **upload taxonomy** (platform / format / niche / audience derived from the request). Reindex is automatic on entry create/upload/body/title change and exposed manually via `POST /admin/kb/reindex`.
