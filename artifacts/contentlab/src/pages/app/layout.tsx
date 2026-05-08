@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout } from "@workspace/api-client-react";
 import { removeToken } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { PenTool, History, User, LogOut, Loader2 } from "lucide-react";
+import { PenTool, History, User, LogOut, Loader2, BookOpen } from "lucide-react";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
@@ -24,6 +24,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     { label: "History", href: "/app/history", icon: History },
     { label: "Account", href: "/app/account", icon: User },
   ];
+
+  const adminBase = (import.meta.env.BASE_URL || "/").replace(/\/$/, "") + "/admin";
 
   return (
     <div className="min-h-screen bg-background flex flex-col md:flex-row">
@@ -48,7 +50,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="p-4 border-t border-border">
+        <div className="p-4 border-t border-border space-y-2">
+          <a href={adminBase} target="_blank" rel="noreferrer">
+            <Button variant="ghost" className="w-full justify-start text-muted-foreground" data-testid="link-admin-console">
+              <BookOpen className="mr-3 h-5 w-5" />
+              Knowledge Center / Admin
+            </Button>
+          </a>
           <Button
             variant="ghost"
             className="w-full justify-start text-muted-foreground"
