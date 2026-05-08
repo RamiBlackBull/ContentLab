@@ -478,6 +478,20 @@ router.put("/admin/forms", async (req, res): Promise<void> => {
   res.json(saved);
 });
 
+function normalizeTags(tags: readonly string[] | null | undefined): string[] {
+  if (!tags) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of tags) {
+    const t = String(raw ?? "").trim().toLowerCase();
+    if (!t) continue;
+    if (seen.has(t)) continue;
+    seen.add(t);
+    out.push(t);
+  }
+  return out;
+}
+
 function serializeKb(k: typeof knowledgeBaseTable.$inferSelect): {
   id: number;
   type: string;
@@ -520,7 +534,7 @@ router.post("/admin/kb", async (req, res): Promise<void> => {
       type: body.data.type,
       title: body.data.title,
       body: body.data.body,
-      tags: body.data.tags,
+      tags: normalizeTags(body.data.tags),
       source: "paste",
     })
     .returning();
@@ -540,10 +554,7 @@ router.post(
     const type = (req.body?.type as string | undefined) ?? "doc";
     const title = (req.body?.title as string | undefined) ?? file.originalname;
     const tagsRaw = (req.body?.tags as string | undefined) ?? "";
-    const tags = tagsRaw
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const tags = normalizeTags(tagsRaw.split(","));
     let extracted: string;
     try {
       extracted = await parseFileBuffer(file.originalname, file.buffer);
@@ -597,7 +608,7 @@ router.patch("/admin/kb/:id", async (req, res): Promise<void> => {
   if (body.data.type != null) update["type"] = body.data.type;
   if (body.data.title != null) update["title"] = body.data.title;
   if (body.data.body != null) update["body"] = body.data.body;
-  if (body.data.tags != null) update["tags"] = body.data.tags;
+  if (body.data.tags != null) update["tags"] = normalizeTags(body.data.tags);
   const [row] = await db
     .update(knowledgeBaseTable)
     .set(update)
