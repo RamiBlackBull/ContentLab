@@ -31,6 +31,7 @@ import {
   getListAdminsQueryKey,
   getGetFormSchemasQueryKey,
   GenerationOutput,
+  GenerationDebug,
   Settings,
   LandingContent,
   KbEntry,
@@ -331,6 +332,7 @@ function PromptsTab() {
   const [testTopic, setTestTopic] = useState("AI in Marketing");
   const [testVars, setTestVars] = useState(1);
   const [testResult, setTestResult] = useState<GenerationOutput | null>(null);
+  const [testDebug, setTestDebug] = useState<GenerationDebug | null>(null);
 
   // Sync text when mode changes or data loads
   useEffect(() => {
@@ -355,11 +357,13 @@ function PromptsTab() {
 
   const handleTest = () => {
     setTestResult(null);
+    setTestDebug(null);
     testPrompt.mutate(
       { mode, data: { inputs: { topic: testTopic }, variations: testVars } },
       {
         onSuccess: (res) => {
           setTestResult(res.output);
+          setTestDebug(res.debug);
         },
         onError: (err) =>
           toast({
@@ -437,9 +441,143 @@ function PromptsTab() {
             Run Test
           </Button>
 
+          {testDebug && <KbContextPanel debug={testDebug} />}
           {testResult && <TestResultPreview output={testResult} />}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function KbContextPanel({ debug }: { debug: GenerationDebug }) {
+  const [open, setOpen] = useState(true);
+  const [showPrompt, setShowPrompt] = useState(false);
+  const kb = debug.kb;
+  const totalUsed = kb.semantic.length + kb.tagSampled.length;
+
+  return (
+    <div className="mt-6 rounded-md border border-zinc-200 bg-white" data-testid="kb-context-panel">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between px-4 py-3 text-left"
+      >
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-semibold">Knowledge base context</span>
+          <Badge variant="secondary" className="text-[10px]">
+            {totalUsed} of {kb.totalChunks} chunks pulled
+          </Badge>
+          {totalUsed === 0 && (
+            <Badge className="text-[10px] bg-amber-100 text-amber-800 hover:bg-amber-100 border border-amber-200">
+              KB not used
+            </Badge>
+          )}
+        </div>
+        {open ? <ArrowUp className="h-4 w-4 text-zinc-500" /> : <ArrowDown className="h-4 w-4 text-zinc-500" />}
+      </button>
+      {open && (
+        <div className="px-4 pb-4 space-y-4 border-t border-zinc-200 pt-4 text-sm">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label className="text-xs uppercase tracking-wide text-zinc-500">Search query</Label>
+              <div className="mt-1 rounded bg-zinc-50 border border-zinc-200 px-2 py-1 text-xs font-mono">
+                {kb.query || <span className="text-zinc-400">(empty)</span>}
+              </div>
+              <Label className="text-xs uppercase tracking-wide text-zinc-500 mt-3 block">Tokens used for matching</Label>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {kb.queryTokens.length === 0 ? (
+                  <span className="text-xs text-zinc-400">none</span>
+                ) : (
+                  kb.queryTokens.map((t) => (
+                    <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>
+                  ))
+                )}
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs uppercase tracking-wide text-zinc-500">Tag bank lookup tags</Label>
+              <div className="mt-1 flex flex-wrap gap-1">
+                {kb.requestedTags.length === 0 ? (
+                  <span className="text-xs text-zinc-400">none — test sandbox sends only the topic, so the tag-based reference bank is skipped. In the real generate flow it gets platform/length/audience/extras.</span>
+                ) : (
+                  kb.requestedTags.map((t) => (
+                    <Badge key={t} variant="secondary" className="text-[10px]">{t}</Badge>
+                  ))
+                )}
+              </div>
+              <Label className="text-xs uppercase tracking-wide text-zinc-500 mt-3 block">KB inventory</Label>
+              <div className="mt-1 text-xs text-zinc-600">
+                {kb.totalEntries} entries · {kb.totalChunks} indexed chunks
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <Label className="text-xs uppercase tracking-wide text-zinc-500">
+              Semantically retrieved passages ({kb.semantic.length})
+            </Label>
+            {kb.semantic.length === 0 ? (
+              <div className="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
+                No chunks matched. Either the topic shares no tokens with your KB, or the KB hasn't been indexed. Try a topic closer to the language used in your documents, or hit Reindex on the Knowledge Base tab.
+              </div>
+            ) : (
+              <div className="mt-1 space-y-2">
+                {kb.semantic.map((c, i) => (
+                  <div key={`${c.entryId}-${c.chunkIndex}`} className="rounded border border-zinc-200 p-2">
+                    <div className="flex items-center justify-between text-xs text-zinc-500 mb-1">
+                      <span className="font-medium text-zinc-700">[{i + 1}] {c.entryTitle}</span>
+                      <span className="tabular-nums">score {c.score.toFixed(3)} · chunk #{c.chunkIndex}</span>
+                    </div>
+                    <div className="text-xs text-zinc-700 whitespace-pre-wrap line-clamp-4">{c.preview}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {kb.tagSampled.length > 0 && (
+            <div>
+              <Label className="text-xs uppercase tracking-wide text-zinc-500">
+                Tagged reference entries ({kb.tagSampled.length})
+              </Label>
+              <ul className="mt-1 text-xs text-zinc-700 space-y-1">
+                {kb.tagSampled.map((e) => (
+                  <li key={e.entryId} className="flex items-center justify-between rounded border border-zinc-200 px-2 py-1">
+                    <span className="truncate">{e.entryTitle}</span>
+                    <span className="text-zinc-500">{e.tags.join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowPrompt((s) => !s)}
+              className="text-xs font-medium text-zinc-600 hover:text-zinc-900 underline-offset-2 hover:underline"
+              data-testid="button-toggle-raw-prompt"
+            >
+              {showPrompt ? "Hide" : "Show"} raw prompt sent to model
+            </button>
+            {showPrompt && debug.components.map((c, i) => (
+              <div key={i} className="mt-2 space-y-2">
+                <div className="text-xs text-zinc-500">
+                  Component <span className="font-medium text-zinc-700">{c.component}</span> · model <span className="font-mono">{c.model}</span> · temp {c.temperature.toFixed(2)}
+                </div>
+                <details className="rounded border border-zinc-200">
+                  <summary className="cursor-pointer px-2 py-1 text-xs text-zinc-600 bg-zinc-50">System prompt ({c.systemPrompt.length} chars)</summary>
+                  <pre className="px-2 py-2 text-[11px] whitespace-pre-wrap break-words max-h-64 overflow-auto">{c.systemPrompt}</pre>
+                </details>
+                <details className="rounded border border-zinc-200" open>
+                  <summary className="cursor-pointer px-2 py-1 text-xs text-zinc-600 bg-zinc-50">User prompt ({c.userPrompt.length} chars) — includes injected KB</summary>
+                  <pre className="px-2 py-2 text-[11px] whitespace-pre-wrap break-words max-h-80 overflow-auto">{c.userPrompt}</pre>
+                </details>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

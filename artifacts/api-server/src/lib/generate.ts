@@ -1,7 +1,7 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { getSettings } from "./settings";
 import { getActivePrompt } from "./prompts";
-import { getKbContext } from "./kb";
+import { getKbContext, type KbContextResult } from "./kb";
 
 export interface GenerationInputs {
   topic: string;
@@ -154,11 +154,28 @@ async function callOnce(
   return block.text;
 }
 
+export interface GenerationDebug {
+  kb: KbContextResult["debug"];
+  components: Array<{
+    component: "hook" | "script" | "adcopy";
+    model: string;
+    temperature: number;
+    systemPrompt: string;
+    userPrompt: string;
+    rawResponse: string;
+  }>;
+}
+
+export interface GenerationResult {
+  output: GenerationOutput;
+  debug: GenerationDebug;
+}
+
 export async function generate(
   mode: string,
   inputs: GenerationInputs,
   variations: number,
-): Promise<GenerationOutput> {
+): Promise<GenerationResult> {
   const settings = await getSettings();
   const components = MODE_COMPONENTS[mode] ?? ["hook"];
   const queryParts = [
@@ -186,17 +203,22 @@ export async function generate(
   const cap = Math.min(Math.max(1, variations), 5);
 
   const out: GenerationOutput = {};
+  const debugComponents: GenerationDebug["components"] = [];
   for (const c of components) {
     const sys = await getActivePrompt(c);
     const hot = hotContext(c, settings);
-    const user = userPromptForComponent(c, inputs, cap, kb, hot);
-    const text = await callOnce(
-      sys,
-      user,
-      modelForComponent(c, settings),
-      tempForComponent(c, settings),
-      settings.maxTokens,
-    );
+    const user = userPromptForComponent(c, inputs, cap, kb.text, hot);
+    const model = modelForComponent(c, settings);
+    const temperature = tempForComponent(c, settings);
+    const text = await callOnce(sys, user, model, temperature, settings.maxTokens);
+    debugComponents.push({
+      component: c,
+      model,
+      temperature,
+      systemPrompt: sys,
+      userPrompt: user,
+      rawResponse: text,
+    });
     const parsed = extractJson(text) as Record<string, unknown>;
     if (c === "hook") {
       const arr = Array.isArray(parsed["hooks"]) ? (parsed["hooks"] as string[]) : [];
@@ -209,5 +231,5 @@ export async function generate(
       out.adCopy = arr.slice(0, cap).map(String);
     }
   }
-  return out;
+  return { output: out, debug: { kb: kb.debug, components: debugComponents } };
 }

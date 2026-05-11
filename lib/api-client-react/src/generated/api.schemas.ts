@@ -256,8 +256,49 @@ export interface TestPromptBody {
   variations: number;
 }
 
+export interface KbDebugChunk {
+  entryId: number;
+  entryTitle: string;
+  entryType: string;
+  chunkIndex: number;
+  score: number;
+  preview: string;
+}
+
+export interface KbDebugTagEntry {
+  entryId: number;
+  entryTitle: string;
+  entryType: string;
+  tags: string[];
+}
+
+export interface KbDebug {
+  query: string;
+  queryTokens: string[];
+  requestedTags: string[];
+  semantic: KbDebugChunk[];
+  tagSampled: KbDebugTagEntry[];
+  totalEntries: number;
+  totalChunks: number;
+}
+
+export interface GenerationDebugComponent {
+  component: string;
+  model: string;
+  temperature: number;
+  systemPrompt: string;
+  userPrompt: string;
+  rawResponse: string;
+}
+
+export interface GenerationDebug {
+  kb: KbDebug;
+  components: GenerationDebugComponent[];
+}
+
 export interface TestPromptResponse {
   output: GenerationOutput;
+  debug: GenerationDebug;
 }
 
 export interface Settings {

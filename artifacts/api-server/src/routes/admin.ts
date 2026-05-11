@@ -424,8 +424,8 @@ router.post("/admin/prompts/:mode/test", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const output = await generate(params.data.mode, body.data.inputs, body.data.variations);
-    res.json({ output });
+    const result = await generate(params.data.mode, body.data.inputs, body.data.variations);
+    res.json({ output: result.output, debug: result.debug });
   } catch (err) {
     req.log.error({ err }, "test prompt failed");
     res.status(500).json({ error: "Test generation failed" });

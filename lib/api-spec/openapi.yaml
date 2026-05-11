@@ -1093,7 +1093,72 @@ components:
       properties:
         output:
           $ref: "#/components/schemas/GenerationOutput"
-      required: [output]
+        debug:
+          $ref: "#/components/schemas/GenerationDebug"
+      required: [output, debug]
+
+    KbDebugChunk:
+      type: object
+      properties:
+        entryId: { type: integer }
+        entryTitle: { type: string }
+        entryType: { type: string }
+        chunkIndex: { type: integer }
+        score: { type: number }
+        preview: { type: string }
+      required: [entryId, entryTitle, entryType, chunkIndex, score, preview]
+
+    KbDebugTagEntry:
+      type: object
+      properties:
+        entryId: { type: integer }
+        entryTitle: { type: string }
+        entryType: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+      required: [entryId, entryTitle, entryType, tags]
+
+    KbDebug:
+      type: object
+      properties:
+        query: { type: string }
+        queryTokens:
+          type: array
+          items: { type: string }
+        requestedTags:
+          type: array
+          items: { type: string }
+        semantic:
+          type: array
+          items: { $ref: "#/components/schemas/KbDebugChunk" }
+        tagSampled:
+          type: array
+          items: { $ref: "#/components/schemas/KbDebugTagEntry" }
+        totalEntries: { type: integer }
+        totalChunks: { type: integer }
+      required: [query, queryTokens, requestedTags, semantic, tagSampled, totalEntries, totalChunks]
+
+    GenerationDebugComponent:
+      type: object
+      properties:
+        component: { type: string }
+        model: { type: string }
+        temperature: { type: number }
+        systemPrompt: { type: string }
+        userPrompt: { type: string }
+        rawResponse: { type: string }
+      required: [component, model, temperature, systemPrompt, userPrompt, rawResponse]
+
+    GenerationDebug:
+      type: object
+      properties:
+        kb:
+          $ref: "#/components/schemas/KbDebug"
+        components:
+          type: array
+          items: { $ref: "#/components/schemas/GenerationDebugComponent" }
+      required: [kb, components]
 
     Settings:
       type: object

@@ -5,8 +5,10 @@
  * ContentLab by BlackBull API
  * OpenAPI spec version: 0.1.0
  */
+import type { GenerationDebug } from "./generationDebug";
 import type { GenerationOutput } from "./generationOutput";
 
 export interface TestPromptResponse {
   output: GenerationOutput;
+  debug: GenerationDebug;
 }

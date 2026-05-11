@@ -223,7 +223,36 @@ export interface KbContextOptions {
   hookBankPerTag?: number;
 }
 
-export async function getKbContext(opts: KbContextOptions): Promise<string> {
+export interface KbDebugChunk {
+  entryId: number;
+  entryTitle: string;
+  entryType: string;
+  chunkIndex: number;
+  score: number;
+  preview: string;
+}
+
+export interface KbDebugTagEntry {
+  entryId: number;
+  entryTitle: string;
+  entryType: string;
+  tags: string[];
+}
+
+export interface KbContextResult {
+  text: string;
+  debug: {
+    query: string;
+    queryTokens: string[];
+    requestedTags: string[];
+    semantic: KbDebugChunk[];
+    tagSampled: KbDebugTagEntry[];
+    totalEntries: number;
+    totalChunks: number;
+  };
+}
+
+export async function getKbContext(opts: KbContextOptions): Promise<KbContextResult> {
   const { query, taxonomyTags, semanticK = 5, hookBankPerTag = 2 } = opts;
   const sections: string[] = [];
 
@@ -256,7 +285,33 @@ export async function getKbContext(opts: KbContextOptions): Promise<string> {
     );
   }
 
-  return sections.join("\n\n");
+  const totalEntries = (await db.select().from(knowledgeBaseTable)).length;
+  const totalChunks = (await db.select().from(kbChunksTable)).length;
+
+  return {
+    text: sections.join("\n\n"),
+    debug: {
+      query,
+      queryTokens: tokenize(query),
+      requestedTags: normalizedTags,
+      semantic: semantic.map((s) => ({
+        entryId: s.entry.id,
+        entryTitle: s.entry.title,
+        entryType: s.entry.type,
+        chunkIndex: s.chunk.chunkIndex,
+        score: s.score,
+        preview: s.chunk.text.slice(0, 400),
+      })),
+      tagSampled: fresh.map((e) => ({
+        entryId: e.id,
+        entryTitle: e.title,
+        entryType: e.type,
+        tags: ((e.tags as unknown) as string[]) ?? [],
+      })),
+      totalEntries,
+      totalChunks,
+    },
+  };
 }
 
 export async function parseFileBuffer(filename: string, buffer: Buffer): Promise<string> {

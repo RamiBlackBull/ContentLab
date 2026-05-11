@@ -54,7 +54,8 @@ router.post("/generations", async (req, res): Promise<void> => {
   const variations = Math.min(Math.max(1, parsed.data.variations), 5);
   let output;
   try {
-    output = await generate(parsed.data.mode, parsed.data.inputs, variations);
+    const result = await generate(parsed.data.mode, parsed.data.inputs, variations);
+    output = result.output;
   } catch (err) {
     req.log.error({ err }, "generation failed");
     res.status(500).json({ error: "Generation failed. Please try again." });
