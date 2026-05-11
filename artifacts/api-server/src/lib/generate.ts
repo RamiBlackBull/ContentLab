@@ -1,7 +1,7 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
 import { getSettings } from "./settings";
 import { getActivePrompt } from "./prompts";
-import { getKbContext, type KbContextResult } from "./kb";
+import { getKbContextForComponent, type KbContextResult } from "./kb";
 
 export interface GenerationInputs {
   topic: string;
@@ -155,7 +155,6 @@ async function callOnce(
 }
 
 export interface GenerationDebug {
-  kb: KbContextResult["debug"];
   components: Array<{
     component: "hook" | "script" | "adcopy";
     model: string;
@@ -163,6 +162,7 @@ export interface GenerationDebug {
     systemPrompt: string;
     userPrompt: string;
     rawResponse: string;
+    kb: KbContextResult["debug"];
   }>;
 }
 
@@ -194,17 +194,19 @@ export async function generate(
       if (typeof v === "string" && v) taxonomyTags.push(v);
     }
   }
-  const kb = await getKbContext({
-    query: queryParts.join(" "),
-    taxonomyTags,
-    semanticK: 5,
-    hookBankPerTag: 2,
-  });
   const cap = Math.min(Math.max(1, variations), 5);
+  const queryString = queryParts.join(" ");
 
   const out: GenerationOutput = {};
   const debugComponents: GenerationDebug["components"] = [];
   for (const c of components) {
+    const kb = await getKbContextForComponent({
+      component: c,
+      query: queryString,
+      taxonomyTags,
+      semanticK: 5,
+      hookBankPerTag: 2,
+    });
     const sys = await getActivePrompt(c);
     const hot = hotContext(c, settings);
     const user = userPromptForComponent(c, inputs, cap, kb.text, hot);
@@ -218,6 +220,7 @@ export async function generate(
       systemPrompt: sys,
       userPrompt: user,
       rawResponse: text,
+      kb: kb.debug,
     });
     const parsed = extractJson(text) as Record<string, unknown>;
     if (c === "hook") {
@@ -231,5 +234,5 @@ export async function generate(
       out.adCopy = arr.slice(0, cap).map(String);
     }
   }
-  return { output: out, debug: { kb: kb.debug, components: debugComponents } };
+  return { output: out, debug: { components: debugComponents } };
 }

@@ -5,6 +5,7 @@
  * ContentLab by BlackBull API
  * OpenAPI spec version: 0.1.0
  */
+import type { KbDebug } from "./kbDebug";
 
 export interface GenerationDebugComponent {
   component: string;
@@ -13,4 +14,5 @@ export interface GenerationDebugComponent {
   systemPrompt: string;
   userPrompt: string;
   rawResponse: string;
+  kb: KbDebug;
 }

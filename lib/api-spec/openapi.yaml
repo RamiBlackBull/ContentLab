@@ -1119,6 +1119,15 @@ components:
           items: { type: string }
       required: [entryId, entryTitle, entryType, tags]
 
+    KbDebugIncludedEntry:
+      type: object
+      properties:
+        entryId: { type: integer }
+        entryTitle: { type: string }
+        entryType: { type: string }
+        bodyChars: { type: integer }
+      required: [entryId, entryTitle, entryType, bodyChars]
+
     KbDebug:
       type: object
       properties:
@@ -1129,6 +1138,9 @@ components:
         requestedTags:
           type: array
           items: { type: string }
+        includedEntries:
+          type: array
+          items: { $ref: "#/components/schemas/KbDebugIncludedEntry" }
         semantic:
           type: array
           items: { $ref: "#/components/schemas/KbDebugChunk" }
@@ -1137,7 +1149,8 @@ components:
           items: { $ref: "#/components/schemas/KbDebugTagEntry" }
         totalEntries: { type: integer }
         totalChunks: { type: integer }
-      required: [query, queryTokens, requestedTags, semantic, tagSampled, totalEntries, totalChunks]
+        totalChars: { type: integer }
+      required: [query, queryTokens, requestedTags, includedEntries, semantic, tagSampled, totalEntries, totalChunks, totalChars]
 
     GenerationDebugComponent:
       type: object
@@ -1148,17 +1161,17 @@ components:
         systemPrompt: { type: string }
         userPrompt: { type: string }
         rawResponse: { type: string }
-      required: [component, model, temperature, systemPrompt, userPrompt, rawResponse]
+        kb:
+          $ref: "#/components/schemas/KbDebug"
+      required: [component, model, temperature, systemPrompt, userPrompt, rawResponse, kb]
 
     GenerationDebug:
       type: object
       properties:
-        kb:
-          $ref: "#/components/schemas/KbDebug"
         components:
           type: array
           items: { $ref: "#/components/schemas/GenerationDebugComponent" }
-      required: [kb, components]
+      required: [components]
 
     Settings:
       type: object

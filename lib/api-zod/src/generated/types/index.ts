@@ -30,6 +30,7 @@ export * from "./kbBulkUploadFailure";
 export * from "./kbBulkUploadResponse";
 export * from "./kbDebug";
 export * from "./kbDebugChunk";
+export * from "./kbDebugIncludedEntry";
 export * from "./kbDebugTagEntry";
 export * from "./kbEntry";
 export * from "./landingContent";

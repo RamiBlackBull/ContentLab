@@ -239,31 +239,94 @@ export interface KbDebugTagEntry {
   tags: string[];
 }
 
+export interface KbDebugIncludedEntry {
+  entryId: number;
+  entryTitle: string;
+  entryType: string;
+  bodyChars: number;
+}
+
 export interface KbContextResult {
   text: string;
   debug: {
     query: string;
     queryTokens: string[];
     requestedTags: string[];
+    includedEntries: KbDebugIncludedEntry[];
     semantic: KbDebugChunk[];
     tagSampled: KbDebugTagEntry[];
     totalEntries: number;
     totalChunks: number;
+    totalChars: number;
   };
 }
 
-export async function getKbContext(opts: KbContextOptions): Promise<KbContextResult> {
-  const { query, taxonomyTags, semanticK = 5, hookBankPerTag = 2 } = opts;
+// Map a generation component to which KB types must be loaded in full.
+// style_guide and "other" are universally relevant and included for every component.
+export const COMPONENT_KB_TYPES: Record<"hook" | "script" | "adcopy", string[]> = {
+  hook: ["hook_bank", "style_guide", "other"],
+  script: ["script_framework", "style_guide", "other"],
+  adcopy: ["ad_copy_template", "style_guide", "other"],
+};
+
+export interface ComponentKbOptions {
+  component: "hook" | "script" | "adcopy";
+  query: string;
+  taxonomyTags: string[];
+  semanticK?: number;
+  hookBankPerTag?: number;
+}
+
+export async function getKbContextForComponent(opts: ComponentKbOptions): Promise<KbContextResult> {
+  const { component, query, taxonomyTags, semanticK = 5, hookBankPerTag = 2 } = opts;
+  const allowedTypes = COMPONENT_KB_TYPES[component] ?? [];
+
+  const allEntries = await db.select().from(knowledgeBaseTable);
+  const allChunks = await db.select().from(kbChunksTable);
+
+  const fullLibrary = allEntries.filter((e) => allowedTypes.includes(e.type));
+
   const sections: string[] = [];
+  let totalChars = 0;
+
+  if (fullLibrary.length > 0) {
+    const labelMap: Record<string, string> = {
+      hook_bank: "Hook bank",
+      script_framework: "Script framework",
+      ad_copy_template: "Ad copy template",
+      style_guide: "Style guide",
+      other: "Reference",
+    };
+    const grouped = new Map<string, typeof fullLibrary>();
+    for (const e of fullLibrary) {
+      const arr = grouped.get(e.type) ?? [];
+      arr.push(e);
+      grouped.set(e.type, arr);
+    }
+    const blocks: string[] = [];
+    for (const t of allowedTypes) {
+      const items = grouped.get(t);
+      if (!items || items.length === 0) continue;
+      const label = labelMap[t] ?? t;
+      const body = items
+        .map((e) => `### ${e.title}\n${e.body.trim()}`)
+        .join("\n\n---\n\n");
+      blocks.push(`## ${label} library (${items.length} entr${items.length === 1 ? "y" : "ies"} — full content)\n${body}`);
+    }
+    const libraryText = blocks.join("\n\n");
+    sections.push(libraryText);
+    totalChars += libraryText.length;
+  }
 
   const semantic = query.trim() ? await retrieveSemantic(query, semanticK) : [];
   if (semantic.length > 0) {
-    sections.push(
-      "## Semantically retrieved passages\n" +
-        semantic
-          .map((s, i) => `### [${i + 1}] ${s.entry.title} (${s.entry.type}) — score ${s.score.toFixed(2)}\n${s.chunk.text}`)
-          .join("\n\n"),
-    );
+    const block =
+      "## Semantically-ranked relevance highlights (top matches across the entire KB for this brief)\n" +
+      semantic
+        .map((s, i) => `### [${i + 1}] ${s.entry.title} (${s.entry.type}) — score ${s.score.toFixed(2)}\n${s.chunk.text}`)
+        .join("\n\n");
+    sections.push(block);
+    totalChars += block.length;
   }
 
   const normalizedTags = Array.from(
@@ -274,19 +337,18 @@ export async function getKbContext(opts: KbContextOptions): Promise<KbContextRes
     ),
   );
   const tagSamples = await sampleDiverseByTags(normalizedTags, hookBankPerTag);
+  const includedIds = new Set(fullLibrary.map((e) => e.id));
   const semanticEntryIds = new Set(semantic.map((s) => s.entry.id));
-  const fresh = tagSamples.filter((e) => !semanticEntryIds.has(e.id));
+  const fresh = tagSamples.filter((e) => !includedIds.has(e.id) && !semanticEntryIds.has(e.id));
   if (fresh.length > 0) {
-    sections.push(
-      "## Tagged reference bank (matched on platform / format / niche)\n" +
-        fresh
-          .map((e) => `### ${e.title} (${e.type}) [tags: ${(((e.tags as unknown) as string[]) ?? []).join(", ")}]\n${e.body}`)
-          .join("\n\n"),
-    );
+    const block =
+      "## Additional tagged references (matched on platform / format / niche)\n" +
+      fresh
+        .map((e) => `### ${e.title} (${e.type}) [tags: ${(((e.tags as unknown) as string[]) ?? []).join(", ")}]\n${e.body}`)
+        .join("\n\n");
+    sections.push(block);
+    totalChars += block.length;
   }
-
-  const totalEntries = (await db.select().from(knowledgeBaseTable)).length;
-  const totalChunks = (await db.select().from(kbChunksTable)).length;
 
   return {
     text: sections.join("\n\n"),
@@ -294,6 +356,12 @@ export async function getKbContext(opts: KbContextOptions): Promise<KbContextRes
       query,
       queryTokens: tokenize(query),
       requestedTags: normalizedTags,
+      includedEntries: fullLibrary.map((e) => ({
+        entryId: e.id,
+        entryTitle: e.title,
+        entryType: e.type,
+        bodyChars: e.body.length,
+      })),
       semantic: semantic.map((s) => ({
         entryId: s.entry.id,
         entryTitle: s.entry.title,
@@ -308,8 +376,9 @@ export async function getKbContext(opts: KbContextOptions): Promise<KbContextRes
         entryType: e.type,
         tags: ((e.tags as unknown) as string[]) ?? [],
       })),
-      totalEntries,
-      totalChunks,
+      totalEntries: allEntries.length,
+      totalChunks: allChunks.length,
+      totalChars,
     },
   };
 }

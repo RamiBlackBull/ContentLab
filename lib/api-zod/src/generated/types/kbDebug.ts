@@ -6,14 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { KbDebugChunk } from "./kbDebugChunk";
+import type { KbDebugIncludedEntry } from "./kbDebugIncludedEntry";
 import type { KbDebugTagEntry } from "./kbDebugTagEntry";
 
 export interface KbDebug {
   query: string;
   queryTokens: string[];
   requestedTags: string[];
+  includedEntries: KbDebugIncludedEntry[];
   semantic: KbDebugChunk[];
   tagSampled: KbDebugTagEntry[];
   totalEntries: number;
   totalChunks: number;
+  totalChars: number;
 }

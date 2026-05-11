@@ -471,31 +471,6 @@ export const TestPromptResponse = zod.object({
     adCopy: zod.array(zod.string()).optional(),
   }),
   debug: zod.object({
-    kb: zod.object({
-      query: zod.string(),
-      queryTokens: zod.array(zod.string()),
-      requestedTags: zod.array(zod.string()),
-      semantic: zod.array(
-        zod.object({
-          entryId: zod.number(),
-          entryTitle: zod.string(),
-          entryType: zod.string(),
-          chunkIndex: zod.number(),
-          score: zod.number(),
-          preview: zod.string(),
-        }),
-      ),
-      tagSampled: zod.array(
-        zod.object({
-          entryId: zod.number(),
-          entryTitle: zod.string(),
-          entryType: zod.string(),
-          tags: zod.array(zod.string()),
-        }),
-      ),
-      totalEntries: zod.number(),
-      totalChunks: zod.number(),
-    }),
     components: zod.array(
       zod.object({
         component: zod.string(),
@@ -504,6 +479,40 @@ export const TestPromptResponse = zod.object({
         systemPrompt: zod.string(),
         userPrompt: zod.string(),
         rawResponse: zod.string(),
+        kb: zod.object({
+          query: zod.string(),
+          queryTokens: zod.array(zod.string()),
+          requestedTags: zod.array(zod.string()),
+          includedEntries: zod.array(
+            zod.object({
+              entryId: zod.number(),
+              entryTitle: zod.string(),
+              entryType: zod.string(),
+              bodyChars: zod.number(),
+            }),
+          ),
+          semantic: zod.array(
+            zod.object({
+              entryId: zod.number(),
+              entryTitle: zod.string(),
+              entryType: zod.string(),
+              chunkIndex: zod.number(),
+              score: zod.number(),
+              preview: zod.string(),
+            }),
+          ),
+          tagSampled: zod.array(
+            zod.object({
+              entryId: zod.number(),
+              entryTitle: zod.string(),
+              entryType: zod.string(),
+              tags: zod.array(zod.string()),
+            }),
+          ),
+          totalEntries: zod.number(),
+          totalChunks: zod.number(),
+          totalChars: zod.number(),
+        }),
       }),
     ),
   }),

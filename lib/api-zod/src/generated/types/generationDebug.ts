@@ -6,9 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { GenerationDebugComponent } from "./generationDebugComponent";
-import type { KbDebug } from "./kbDebug";
 
 export interface GenerationDebug {
-  kb: KbDebug;
   components: GenerationDebugComponent[];
 }

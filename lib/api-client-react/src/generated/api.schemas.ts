@@ -256,6 +256,13 @@ export interface TestPromptBody {
   variations: number;
 }
 
+export interface KbDebugIncludedEntry {
+  entryId: number;
+  entryTitle: string;
+  entryType: string;
+  bodyChars: number;
+}
+
 export interface KbDebugChunk {
   entryId: number;
   entryTitle: string;
@@ -276,10 +283,12 @@ export interface KbDebug {
   query: string;
   queryTokens: string[];
   requestedTags: string[];
+  includedEntries: KbDebugIncludedEntry[];
   semantic: KbDebugChunk[];
   tagSampled: KbDebugTagEntry[];
   totalEntries: number;
   totalChunks: number;
+  totalChars: number;
 }
 
 export interface GenerationDebugComponent {
@@ -289,10 +298,10 @@ export interface GenerationDebugComponent {
   systemPrompt: string;
   userPrompt: string;
   rawResponse: string;
+  kb: KbDebug;
 }
 
 export interface GenerationDebug {
-  kb: KbDebug;
   components: GenerationDebugComponent[];
 }
 
