@@ -665,13 +665,15 @@ export const DeleteKbParams = zod.object({
 });
 
 /**
- * @summary Upload a file (.txt, .md, .pdf, .docx) and create a KB entry with chunks
+ * @summary Upload one or more files (.txt, .md, .pdf, .docx) and create KB entries
  */
 export const UploadKbBody = zod.object({
-  file: zod.instanceof(File),
+  files: zod.array(zod.instanceof(File)),
   type: zod.string(),
-  title: zod.string(),
-  tags: zod.string().optional().describe("Comma-separated tag list"),
+  tags: zod
+    .string()
+    .optional()
+    .describe("Comma-separated tag list applied to every uploaded file"),
 });
 
 /**

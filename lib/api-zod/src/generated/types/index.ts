@@ -24,6 +24,8 @@ export * from "./generationInputs";
 export * from "./generationInputsExtras";
 export * from "./generationOutput";
 export * from "./healthStatus";
+export * from "./kbBulkUploadFailure";
+export * from "./kbBulkUploadResponse";
 export * from "./kbEntry";
 export * from "./landingContent";
 export * from "./landingContentBulletsItem";

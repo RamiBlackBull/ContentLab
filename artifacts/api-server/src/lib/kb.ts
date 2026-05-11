@@ -265,7 +265,8 @@ export async function parseFileBuffer(filename: string, buffer: Buffer): Promise
     return buffer.toString("utf8");
   }
   if (lower.endsWith(".pdf")) {
-    const mod = (await import("pdf-parse")) as unknown as {
+    // @ts-expect-error - pdf-parse internal entry has no types; bypass debug auto-run in index.js
+    const mod = (await import("pdf-parse/lib/pdf-parse.js")) as {
       default: (b: Buffer) => Promise<{ text: string }>;
     };
     const result = await mod.default(buffer);

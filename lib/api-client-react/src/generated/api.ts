@@ -28,6 +28,7 @@ import type {
   FormSchemas,
   Generation,
   HealthStatus,
+  KbBulkUploadResponse,
   KbEntry,
   LandingContent,
   LoginBody,
@@ -2772,7 +2773,7 @@ export const useDeleteKb = <
 };
 
 /**
- * @summary Upload a file (.txt, .md, .pdf, .docx) and create a KB entry with chunks
+ * @summary Upload one or more files (.txt, .md, .pdf, .docx) and create KB entries
  */
 export const getUploadKbUrl = () => {
   return `/api/admin/kb/upload`;
@@ -2781,16 +2782,15 @@ export const getUploadKbUrl = () => {
 export const uploadKb = async (
   uploadKbBody: UploadKbBody,
   options?: RequestInit,
-): Promise<KbEntry> => {
+): Promise<KbBulkUploadResponse> => {
   const formData = new FormData();
-  formData.append(`file`, uploadKbBody.file);
+  uploadKbBody.files.forEach((value) => formData.append(`files`, value));
   formData.append(`type`, uploadKbBody.type);
-  formData.append(`title`, uploadKbBody.title);
   if (uploadKbBody.tags !== undefined) {
     formData.append(`tags`, uploadKbBody.tags);
   }
 
-  return customFetch<KbEntry>(getUploadKbUrl(), {
+  return customFetch<KbBulkUploadResponse>(getUploadKbUrl(), {
     ...options,
     method: "POST",
     body: formData,
@@ -2842,7 +2842,7 @@ export type UploadKbMutationBody = BodyType<UploadKbBody>;
 export type UploadKbMutationError = ErrorType<ErrorResponse>;
 
 /**
- * @summary Upload a file (.txt, .md, .pdf, .docx) and create a KB entry with chunks
+ * @summary Upload one or more files (.txt, .md, .pdf, .docx) and create KB entries
  */
 export const useUploadKb = <
   TError = ErrorType<ErrorResponse>,

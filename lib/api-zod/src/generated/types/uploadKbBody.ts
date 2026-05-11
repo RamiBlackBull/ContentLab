@@ -7,9 +7,8 @@
  */
 
 export type UploadKbBody = {
-  file: Blob;
+  files: Blob[];
   type: string;
-  title: string;
-  /** Comma-separated tag list */
+  /** Comma-separated tag list applied to every uploaded file */
   tags?: string;
 };

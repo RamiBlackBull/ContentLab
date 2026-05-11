@@ -664,7 +664,7 @@ paths:
     post:
       operationId: uploadKb
       tags: [admin]
-      summary: Upload a file (.txt, .md, .pdf, .docx) and create a KB entry with chunks
+      summary: Upload one or more files (.txt, .md, .pdf, .docx) and create KB entries
       requestBody:
         required: true
         content:
@@ -672,26 +672,26 @@ paths:
             schema:
               type: object
               properties:
-                file:
-                  type: string
-                  format: binary
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
                 type:
-                  type: string
-                title:
                   type: string
                 tags:
                   type: string
-                  description: Comma-separated tag list
-              required: [file, type, title]
+                  description: Comma-separated tag list applied to every uploaded file
+              required: [files, type]
       responses:
         "201":
-          description: Created
+          description: Created (some entries may have failed; see failures[])
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/KbEntry"
+                $ref: "#/components/schemas/KbBulkUploadResponse"
         "400":
-          description: Validation error
+          description: Validation error or all uploads failed
           content:
             application/json:
               schema:
@@ -1168,6 +1168,24 @@ components:
         entries: { type: integer }
         chunks: { type: integer }
       required: [entries, chunks]
+
+    KbBulkUploadFailure:
+      type: object
+      properties:
+        filename: { type: string }
+        error: { type: string }
+      required: [filename, error]
+
+    KbBulkUploadResponse:
+      type: object
+      properties:
+        uploaded:
+          type: array
+          items: { $ref: "#/components/schemas/KbEntry" }
+        failures:
+          type: array
+          items: { $ref: "#/components/schemas/KbBulkUploadFailure" }
+      required: [uploaded, failures]
 
     FormFieldOption:
       type: object

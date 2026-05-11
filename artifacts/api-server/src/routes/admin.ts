@@ -544,44 +544,53 @@ router.post("/admin/kb", async (req, res): Promise<void> => {
 
 router.post(
   "/admin/kb/upload",
-  upload.single("file") as RequestHandler,
+  upload.array("files", 25) as RequestHandler,
   async (req, res): Promise<void> => {
-    const file = req.file;
-    if (!file) {
-      res.status(400).json({ error: "Missing file" });
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    const single = req.file as Express.Multer.File | undefined;
+    const all = files.length > 0 ? files : single ? [single] : [];
+    if (all.length === 0) {
+      res.status(400).json({ error: "Missing file(s)" });
       return;
     }
     const type = (req.body?.type as string | undefined) ?? "doc";
-    const title = (req.body?.title as string | undefined) ?? file.originalname;
     const tagsRaw = (req.body?.tags as string | undefined) ?? "";
     const tags = normalizeTags(tagsRaw.split(","));
-    let extracted: string;
-    try {
-      extracted = await parseFileBuffer(file.originalname, file.buffer);
-    } catch (err) {
-      req.log.error({ err, filename: file.originalname }, "file parse failed");
-      res
-        .status(400)
-        .json({ error: `Could not parse file: ${(err as Error).message}` });
+
+    const results: Array<ReturnType<typeof serializeKb>> = [];
+    const failures: Array<{ filename: string; error: string }> = [];
+
+    for (const file of all) {
+      try {
+        const extracted = await parseFileBuffer(file.originalname, file.buffer);
+        if (!extracted.trim()) {
+          failures.push({ filename: file.originalname, error: "File contained no extractable text" });
+          continue;
+        }
+        const [created] = await db
+          .insert(knowledgeBaseTable)
+          .values({
+            type,
+            title: file.originalname,
+            body: extracted,
+            tags,
+            source: "upload",
+            sourceFilename: file.originalname,
+          })
+          .returning();
+        await reindexEntry(created!.id);
+        results.push(serializeKb(created!));
+      } catch (err) {
+        req.log.error({ err, filename: file.originalname }, "file parse failed");
+        failures.push({ filename: file.originalname, error: (err as Error).message });
+      }
+    }
+
+    if (results.length === 0) {
+      res.status(400).json({ error: "All uploads failed", failures });
       return;
     }
-    if (!extracted.trim()) {
-      res.status(400).json({ error: "File contained no extractable text" });
-      return;
-    }
-    const [created] = await db
-      .insert(knowledgeBaseTable)
-      .values({
-        type,
-        title,
-        body: extracted,
-        tags,
-        source: "upload",
-        sourceFilename: file.originalname,
-      })
-      .returning();
-    await reindexEntry(created!.id);
-    res.status(201).json(serializeKb(created!));
+    res.status(201).json({ uploaded: results, failures });
   },
 );
 

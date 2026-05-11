@@ -304,6 +304,16 @@ export interface ReindexResponse {
   chunks: number;
 }
 
+export interface KbBulkUploadFailure {
+  filename: string;
+  error: string;
+}
+
+export interface KbBulkUploadResponse {
+  uploaded: KbEntry[];
+  failures: KbBulkUploadFailure[];
+}
+
 export interface FormFieldOption {
   label: string;
   value: string;
@@ -354,9 +364,8 @@ export interface UpdateKbBody {
 }
 
 export type UploadKbBody = {
-  file: Blob;
+  files: Blob[];
   type: string;
-  title: string;
-  /** Comma-separated tag list */
+  /** Comma-separated tag list applied to every uploaded file */
   tags?: string;
 };

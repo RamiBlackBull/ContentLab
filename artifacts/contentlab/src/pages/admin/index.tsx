@@ -1176,22 +1176,34 @@ function KbUploadDialog({ onUploaded }: { onUploaded: () => void }) {
   const uploadKb = useUploadKb();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [type, setType] = useState("hook_bank");
-  const [title, setTitle] = useState("");
   const [tags, setTags] = useState("");
 
+  const reset = () => {
+    setFiles([]);
+    setTags("");
+  };
+
   const handleSubmit = () => {
-    if (!file) return;
+    if (files.length === 0) return;
     uploadKb.mutate(
-      { data: { file, type, title: title || file.name, tags } },
+      { data: { files, type, tags } },
       {
-        onSuccess: () => {
-          toast({ title: "File uploaded and indexed" });
+        onSuccess: (res) => {
+          const uploaded = res.uploaded?.length ?? 0;
+          const failures = res.failures ?? [];
+          if (failures.length === 0) {
+            toast({ title: `Indexed ${uploaded} file${uploaded === 1 ? "" : "s"}` });
+          } else {
+            toast({
+              variant: "destructive",
+              title: `Indexed ${uploaded}, failed ${failures.length}`,
+              description: failures.map((f) => `${f.filename}: ${f.error}`).join("\n"),
+            });
+          }
           setOpen(false);
-          setFile(null);
-          setTitle("");
-          setTags("");
+          reset();
           onUploaded();
         },
         onError: (err) =>
@@ -1204,53 +1216,67 @@ function KbUploadDialog({ onUploaded }: { onUploaded: () => void }) {
     );
   };
 
+  const totalMb = files.reduce((s, f) => s + f.size, 0) / (1024 * 1024);
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <DialogTrigger asChild>
         <Button variant="outline" data-testid="button-upload-kb">
-          <Upload className="mr-2 h-4 w-4" /> Upload File
+          <Upload className="mr-2 h-4 w-4" /> Upload Files
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Upload Knowledge File</DialogTitle>
+          <DialogTitle>Upload Knowledge Files</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 mt-4">
           <div className="space-y-2">
-            <Label>File (.txt, .md, .pdf, .docx — max 20 MB)</Label>
+            <Label>Files (.txt, .md, .pdf, .docx — up to 25 files, 20 MB each)</Label>
             <Input
               type="file"
               accept=".txt,.md,.pdf,.docx"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              multiple
+              onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
               data-testid="input-kb-file"
             />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Type</Label>
-              <Select value={type} onValueChange={setType}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="hook_bank">Hook Bank</SelectItem>
-                  <SelectItem value="style_guide">Style Guide</SelectItem>
-                  <SelectItem value="ad_copy_template">Ad Copy Template</SelectItem>
-                  <SelectItem value="script_framework">Script Framework</SelectItem>
-                  <SelectItem value="other">Other</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Title (optional)</Label>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Defaults to filename" />
-            </div>
+            {files.length > 0 && (
+              <div className="rounded-md border border-border bg-muted/30 p-2 max-h-40 overflow-auto text-xs space-y-1">
+                {files.map((f, i) => (
+                  <div key={i} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{f.name}</span>
+                    <span className="text-muted-foreground tabular-nums shrink-0">{(f.size / 1024).toFixed(1)} KB</span>
+                  </div>
+                ))}
+                <div className="border-t border-border pt-1 flex justify-between text-muted-foreground">
+                  <span>{files.length} file{files.length === 1 ? "" : "s"}</span>
+                  <span className="tabular-nums">{totalMb.toFixed(2)} MB total</span>
+                </div>
+              </div>
+            )}
           </div>
           <div className="space-y-2">
-            <Label>Tags (comma separated)</Label>
+            <Label>Type (applied to every file)</Label>
+            <Select value={type} onValueChange={setType}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="hook_bank">Hook Bank</SelectItem>
+                <SelectItem value="style_guide">Style Guide</SelectItem>
+                <SelectItem value="ad_copy_template">Ad Copy Template</SelectItem>
+                <SelectItem value="script_framework">Script Framework</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Tags (comma separated, applied to every file)</Label>
             <Input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="e.g. hook, dtc, ugc" />
           </div>
-          <Button onClick={handleSubmit} disabled={!file || uploadKb.isPending} className="w-full">
+          <p className="text-xs text-muted-foreground">
+            Each file becomes its own KB entry titled with the filename. You can rename or edit any entry afterwards.
+          </p>
+          <Button onClick={handleSubmit} disabled={files.length === 0 || uploadKb.isPending} className="w-full" data-testid="button-upload-submit">
             {uploadKb.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Upload &amp; Index
+            Upload &amp; Index {files.length > 0 ? `(${files.length})` : ""}
           </Button>
         </div>
       </DialogContent>
