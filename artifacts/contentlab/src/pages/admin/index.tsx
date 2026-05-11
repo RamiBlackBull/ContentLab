@@ -54,7 +54,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { LogOut, Plus, Trash2, Download, CheckCircle2, Loader2, Edit, KeyRound, Upload, RefreshCw, GripVertical, ArrowUp, ArrowDown } from "lucide-react";
+import { LogOut, Plus, Minus, Trash2, Download, CheckCircle2, Loader2, Edit, KeyRound, Upload, RefreshCw, GripVertical, ArrowUp, ArrowDown, Copy } from "lucide-react";
 
 export default function AdminIndex() {
   const [, setLocation] = useLocation();
@@ -418,28 +418,123 @@ function PromptsTab() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Test Topic</Label>
-            <Input value={testTopic} onChange={e => setTestTopic(e.target.value)} />
+            <Label htmlFor="test-topic">Test Topic</Label>
+            <Input
+              id="test-topic"
+              value={testTopic}
+              onChange={e => setTestTopic(e.target.value)}
+              placeholder="e.g. AI in Marketing"
+              data-testid="input-test-topic"
+            />
+            <p className="text-xs text-muted-foreground">Type any topic to test how this prompt performs.</p>
           </div>
-          <div className="space-y-4">
-            <Label>Variations ({testVars})</Label>
-            <Slider min={1} max={3} step={1} value={[testVars]} onValueChange={v => setTestVars(v[0])} />
+          <div className="space-y-2">
+            <Label>Variations</Label>
+            <AdminNumberStepper value={testVars} onChange={setTestVars} min={1} max={5} testId="test-variations" />
           </div>
-          <Button variant="secondary" onClick={handleTest} disabled={testPrompt.isPending} data-testid="button-test-prompt">
+          <Button variant="secondary" onClick={handleTest} disabled={testPrompt.isPending || !testTopic.trim()} data-testid="button-test-prompt">
             {testPrompt.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Run Test
           </Button>
 
-          {testResult && (
-            <div className="mt-6 space-y-2">
-              <Label>Result Output</Label>
-              <div className="bg-zinc-950 text-zinc-50 p-4 rounded-md overflow-x-auto text-sm font-mono whitespace-pre-wrap">
-                {JSON.stringify(testResult, null, 2)}
-              </div>
-            </div>
-          )}
+          {testResult && <TestResultPreview output={testResult} />}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function AdminNumberStepper({
+  value,
+  onChange,
+  min,
+  max,
+  testId,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  min: number;
+  max: number;
+  testId: string;
+}) {
+  return (
+    <div className="inline-flex items-center rounded-md border border-zinc-200 bg-white" data-testid={`stepper-${testId}`}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-9 w-9 rounded-r-none p-0"
+        onClick={() => onChange(Math.max(min, value - 1))}
+        disabled={value <= min}
+        aria-label="Decrease"
+        data-testid={`button-${testId}-dec`}
+      >
+        <Minus className="h-4 w-4" />
+      </Button>
+      <div className="w-12 text-center text-sm font-medium tabular-nums select-none" data-testid={`value-${testId}`}>{value}</div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-9 w-9 rounded-l-none p-0"
+        onClick={() => onChange(Math.min(max, value + 1))}
+        disabled={value >= max}
+        aria-label="Increase"
+        data-testid={`button-${testId}-inc`}
+      >
+        <Plus className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+function TestResultPreview({ output }: { output: GenerationOutput }) {
+  const { toast } = useToast();
+  const sections: Array<{ key: "hooks" | "scripts" | "adCopy"; label: string; items: string[] }> = [
+    { key: "hooks", label: "Hooks", items: output.hooks ?? [] },
+    { key: "scripts", label: "Scripts", items: output.scripts ?? [] },
+    { key: "adCopy", label: "Ad Copy", items: output.adCopy ?? [] },
+  ].filter((s) => s.items.length > 0) as Array<{ key: "hooks" | "scripts" | "adCopy"; label: string; items: string[] }>;
+
+  const copy = (text: string) => {
+    void navigator.clipboard.writeText(text);
+    toast({ title: "Copied" });
+  };
+
+  if (sections.length === 0) {
+    return (
+      <div className="mt-6 rounded-md border border-dashed border-zinc-300 p-4 text-sm text-zinc-500">
+        The model returned no output. Check the prompt template and try again.
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-6 space-y-4" data-testid="test-result">
+      {sections.map((section) => (
+        <div key={section.key} className="space-y-2">
+          <Label className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{section.label}</Label>
+          <div className="space-y-2">
+            {section.items.map((text, idx) => (
+              <div key={idx} className="group rounded-md border border-zinc-200 bg-white p-3" data-testid={`test-${section.key}-${idx}`}>
+                <div className="flex items-start justify-between gap-3 mb-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-500">
+                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-zinc-100 text-zinc-700 text-[10px] font-bold">
+                      {idx + 1}
+                    </span>
+                    Variation {idx + 1}
+                  </span>
+                  <Button variant="ghost" size="sm" onClick={() => copy(text)} className="opacity-70 group-hover:opacity-100">
+                    <Copy className="h-3.5 w-3.5 mr-1.5" />
+                    Copy
+                  </Button>
+                </div>
+                <div className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-800">{text}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

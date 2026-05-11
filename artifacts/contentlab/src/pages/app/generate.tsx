@@ -48,6 +48,7 @@ import {
   Sparkles,
   Wand2,
   Plus,
+  Minus,
   RotateCw,
   ChevronDown,
   ChevronUp,
@@ -433,17 +434,13 @@ export default function Generate() {
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Variations</Label>
-                    <span className="text-sm font-medium tabular-nums">{variations}</span>
-                  </div>
-                  <Slider
+                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Variations</Label>
+                  <NumberStepper
+                    value={variations}
+                    onChange={setVariations}
                     min={1}
                     max={5}
-                    step={1}
-                    value={[variations]}
-                    onValueChange={(vals) => setVariations(vals[0])}
-                    data-testid="slider-variations"
+                    testId="variations"
                   />
                 </div>
 
@@ -758,6 +755,60 @@ function DynamicGenField({
         onChange={(e) => onChange(e.target.value)}
         data-testid={`input-gen-extra-${field.id}`}
       />
+    </div>
+  );
+}
+
+function NumberStepper({
+  value,
+  onChange,
+  min,
+  max,
+  testId,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  min: number;
+  max: number;
+  testId: string;
+}) {
+  const dec = () => onChange(Math.max(min, value - 1));
+  const inc = () => onChange(Math.min(max, value + 1));
+  return (
+    <div
+      className="inline-flex items-center rounded-md border border-border bg-background"
+      data-testid={`stepper-${testId}`}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-9 w-9 rounded-r-none p-0"
+        onClick={dec}
+        disabled={value <= min}
+        aria-label="Decrease"
+        data-testid={`button-${testId}-dec`}
+      >
+        <Minus className="h-4 w-4" />
+      </Button>
+      <div
+        className="w-12 text-center text-sm font-medium tabular-nums select-none"
+        data-testid={`value-${testId}`}
+      >
+        {value}
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-9 w-9 rounded-l-none p-0"
+        onClick={inc}
+        disabled={value >= max}
+        aria-label="Increase"
+        data-testid={`button-${testId}-inc`}
+      >
+        <Plus className="h-4 w-4" />
+      </Button>
     </div>
   );
 }
