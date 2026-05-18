@@ -3,17 +3,8 @@ import { useLocation, Link } from "wouter";
 import { useSignupTrial } from "@workspace/api-client-react";
 import { getToken, setToken } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Button,
-  Input,
-  Card,
-  CardHeader,
-  CardContent,
-  CardTitle,
-  CardDescription,
-  Spinner,
-} from "@heroui/react";
-import { Sparkles, Eye, EyeOff } from "lucide-react";
+import { Button, Spinner } from "@heroui/react";
+import { Sparkles, Eye, EyeOff, ChevronDown } from "lucide-react";
 
 const US_STATES: { code: string; name: string }[] = [
   { code: "AL", name: "Alabama" }, { code: "AK", name: "Alaska" },
@@ -44,6 +35,14 @@ const US_STATES: { code: string; name: string }[] = [
   { code: "WY", name: "Wyoming" },
 ];
 
+const fieldClass =
+  "w-full h-11 rounded-lg border px-3.5 text-[15px] outline-none transition focus:ring-2 focus:ring-offset-0";
+const fieldStyle: React.CSSProperties = {
+  background: "var(--field-background)",
+  color: "var(--field-foreground)",
+  borderColor: "var(--field-border)",
+};
+
 export default function StartTrial() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -71,6 +70,7 @@ export default function StartTrial() {
     confirm: "",
   });
   const [showPw, setShowPw] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const set = (k: keyof typeof form, v: string) =>
     setForm((p) => ({ ...p, [k]: v }));
@@ -123,140 +123,123 @@ export default function StartTrial() {
 
   return (
     <div
-      className={`bb-theme ${dark ? "dark" : ""} min-h-screen flex flex-col`}
+      className={`bb-theme ${dark ? "dark" : ""} min-h-screen`}
       style={{ background: "var(--background)", color: "var(--foreground)" }}
     >
-      <header className="px-5 pt-6 pb-2 flex items-center justify-center gap-2">
-        <Sparkles className="h-5 w-5" />
-        <span className="font-semibold">ContentLab</span>
-        <span className="text-sm" style={{ color: "var(--muted)" }}>
-          by BlackBull
-        </span>
-      </header>
+      <div className="w-full max-w-[440px] mx-auto px-6 py-10">
+        <div className="flex items-center justify-center gap-2 mb-8">
+          <Sparkles className="h-5 w-5" />
+          <span className="font-semibold">ContentLab</span>
+          <span className="text-sm" style={{ color: "var(--muted)" }}>
+            by BlackBull
+          </span>
+        </div>
 
-      <main className="flex-1 w-full max-w-md mx-auto px-5 py-6">
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">
+        <div className="text-center mb-7">
+          <h1 className="text-[26px] leading-tight font-semibold tracking-tight">
             Start your free trial
           </h1>
-          <p className="mt-1.5 text-sm" style={{ color: "var(--muted)" }}>
-            7 days free. 2 generations per day. No card required.
+          <p
+            className="mt-2 text-sm"
+            style={{ color: "var(--muted)" }}
+          >
+            7 days free, 2 generations per day. No credit card required.
           </p>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Create your account</CardTitle>
-            <CardDescription>Takes less than a minute.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <Field
-                  label="First name"
-                  autoComplete="given-name"
-                  value={form.firstName}
-                  onChange={(v) => set("firstName", v)}
-                  required
-                  testId="input-firstname"
-                />
-                <Field
-                  label="Last name"
-                  autoComplete="family-name"
-                  value={form.lastName}
-                  onChange={(v) => set("lastName", v)}
-                  required
-                  testId="input-lastname"
-                />
-              </div>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <Field
+            label="First name"
+            autoComplete="given-name"
+            value={form.firstName}
+            onChange={(v) => set("firstName", v)}
+            testId="input-firstname"
+          />
+          <Field
+            label="Last name"
+            autoComplete="family-name"
+            value={form.lastName}
+            onChange={(v) => set("lastName", v)}
+            testId="input-lastname"
+          />
+          <Field
+            label="Email"
+            type="email"
+            autoComplete="email"
+            value={form.email}
+            onChange={(v) => set("email", v)}
+            testId="input-email"
+          />
+          <Field
+            label="Phone"
+            type="tel"
+            autoComplete="tel"
+            value={form.phone}
+            onChange={(v) => set("phone", v)}
+            testId="input-phone"
+          />
+          <SelectField
+            label="State"
+            autoComplete="address-level1"
+            value={form.state}
+            onChange={(v) => set("state", v)}
+            placeholder="Select your state"
+            options={US_STATES.map((s) => ({ value: s.code, label: s.name }))}
+            testId="select-state"
+          />
+          <PasswordField
+            label="Create password"
+            autoComplete="new-password"
+            value={form.password}
+            onChange={(v) => set("password", v)}
+            visible={showPw}
+            onToggleVisible={() => setShowPw((s) => !s)}
+            hint="Use at least 8 characters."
+            testId="input-password"
+          />
+          <PasswordField
+            label="Confirm password"
+            autoComplete="new-password"
+            value={form.confirm}
+            onChange={(v) => set("confirm", v)}
+            visible={showConfirm}
+            onToggleVisible={() => setShowConfirm((s) => !s)}
+            testId="input-confirm-password"
+          />
 
-              <Field
-                label="Email"
-                type="email"
-                autoComplete="email"
-                value={form.email}
-                onChange={(v) => set("email", v)}
-                required
-                testId="input-email"
-              />
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full h-11 mt-2 text-[15px] font-medium"
+            isDisabled={signup.isPending}
+            data-testid="button-signup"
+          >
+            {signup.isPending && <Spinner className="mr-2 h-4 w-4" />}
+            Start my free trial
+          </Button>
 
-              <div className="grid grid-cols-2 gap-3">
-                <Field
-                  label="Phone"
-                  type="tel"
-                  autoComplete="tel"
-                  value={form.phone}
-                  onChange={(v) => set("phone", v)}
-                  required
-                  testId="input-phone"
-                />
-                <SelectField
-                  label="State"
-                  autoComplete="address-level1"
-                  value={form.state}
-                  onChange={(v) => set("state", v)}
-                  required
-                  testId="select-state"
-                  placeholder="Select"
-                  options={US_STATES.map((s) => ({
-                    value: s.code,
-                    label: s.name,
-                  }))}
-                />
-              </div>
-
-              <PasswordField
-                label="Create password"
-                autoComplete="new-password"
-                value={form.password}
-                onChange={(v) => set("password", v)}
-                visible={showPw}
-                onToggleVisible={() => setShowPw((s) => !s)}
-                hint="At least 8 characters"
-                testId="input-password"
-              />
-
-              <PasswordField
-                label="Confirm password"
-                autoComplete="new-password"
-                value={form.confirm}
-                onChange={(v) => set("confirm", v)}
-                visible={showPw}
-                onToggleVisible={() => setShowPw((s) => !s)}
-                testId="input-confirm-password"
-              />
-
-              <Button
-                type="submit"
-                variant="primary"
-                className="w-full mt-2"
-                isDisabled={signup.isPending}
-                data-testid="button-signup"
-              >
-                {signup.isPending && <Spinner className="mr-2 h-4 w-4" />}
-                Start my free trial
-              </Button>
-
-              <p
-                className="text-xs text-center"
-                style={{ color: "var(--muted)" }}
-              >
-                By continuing you agree to our Terms and Privacy Policy.
-              </p>
-            </form>
-          </CardContent>
-        </Card>
+          <p
+            className="text-xs text-center leading-relaxed"
+            style={{ color: "var(--muted)" }}
+          >
+            By continuing you agree to our Terms of Service and Privacy Policy.
+          </p>
+        </form>
 
         <p
-          className="mt-6 text-sm text-center"
+          className="mt-8 text-sm text-center"
           style={{ color: "var(--muted)" }}
         >
           Already have an account?{" "}
-          <Link href="/login" className="underline" style={{ color: "var(--foreground)" }}>
+          <Link
+            href="/login"
+            className="underline font-medium"
+            style={{ color: "var(--foreground)" }}
+          >
             Sign in
           </Link>
         </p>
-      </main>
+      </div>
     </div>
   );
 }
@@ -267,7 +250,6 @@ function Field({
   onChange,
   type = "text",
   autoComplete,
-  required,
   testId,
 }: {
   label: string;
@@ -275,23 +257,24 @@ function Field({
   onChange: (v: string) => void;
   type?: string;
   autoComplete?: string;
-  required?: boolean;
   testId?: string;
 }) {
   const id = useId();
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <label htmlFor={id} className="text-sm font-medium block">
         {label}
       </label>
-      <Input
+      <input
         id={id}
         type={type}
         autoComplete={autoComplete}
-        required={required}
+        required
         value={value}
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
+        className={fieldClass}
+        style={fieldStyle}
       />
     </div>
   );
@@ -304,7 +287,6 @@ function SelectField({
   options,
   placeholder,
   autoComplete,
-  required,
   testId,
 }: {
   label: string;
@@ -313,36 +295,39 @@ function SelectField({
   options: { value: string; label: string }[];
   placeholder?: string;
   autoComplete?: string;
-  required?: boolean;
   testId?: string;
 }) {
   const id = useId();
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <label htmlFor={id} className="text-sm font-medium block">
         {label}
       </label>
-      <select
-        id={id}
-        autoComplete={autoComplete}
-        required={required}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        data-testid={testId}
-        className="w-full h-10 rounded-md border px-3 text-sm outline-none focus:ring-2"
-        style={{
-          background: "var(--field-background)",
-          color: "var(--field-foreground)",
-          borderColor: "var(--field-border)",
-        }}
-      >
-        <option value="">{placeholder ?? "Select"}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
+      <div className="relative">
+        <select
+          id={id}
+          autoComplete={autoComplete}
+          required
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          data-testid={testId}
+          className={`${fieldClass} appearance-none pr-10`}
+          style={fieldStyle}
+        >
+          <option value="" disabled>
+            {placeholder ?? "Select"}
           </option>
-        ))}
-      </select>
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 pointer-events-none"
+          style={{ color: "var(--muted)" }}
+        />
+      </div>
     </div>
   );
 }
@@ -368,12 +353,12 @@ function PasswordField({
 }) {
   const id = useId();
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <label htmlFor={id} className="text-sm font-medium block">
         {label}
       </label>
       <div className="relative">
-        <Input
+        <input
           id={id}
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
@@ -382,15 +367,16 @@ function PasswordField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           data-testid={testId}
-          className="pr-10"
+          className={`${fieldClass} pr-11`}
+          style={fieldStyle}
         />
         <button
           type="button"
           onClick={onToggleVisible}
           aria-label={visible ? "Hide password" : "Show password"}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded hover:opacity-70"
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-md hover:opacity-70"
           style={{ color: "var(--muted)" }}
-          data-testid="button-toggle-password"
+          data-testid={`button-toggle-${testId}`}
         >
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </button>
