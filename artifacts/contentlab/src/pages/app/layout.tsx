@@ -100,17 +100,46 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       className="bb-theme min-h-screen flex"
       style={{ background: "var(--background)", color: "var(--foreground)" }}
     >
-      {/* Desktop sidebar */}
-      <aside
-        className="hidden md:flex flex-col border-r shrink-0 transition-[width] duration-200 ease-out"
-        style={{
-          width: collapsed ? 72 : 264,
-          borderColor: "var(--border)",
-          background: "var(--surface)",
-        }}
-      >
-        {sidebarContent}
-      </aside>
+      {/* Desktop sidebar + outside collapse tab */}
+      <div className="hidden md:block relative shrink-0">
+        <aside
+          className="h-full flex flex-col border-r transition-[width] duration-200 ease-out"
+          style={{
+            width: collapsed ? 76 : 264,
+            borderColor: "var(--border)",
+            background: "var(--surface)",
+          }}
+        >
+          {sidebarContent}
+        </aside>
+        {/* Floating collapse/expand tab on the outside right edge */}
+        <button
+          type="button"
+          onClick={() => setCollapsed((c) => !c)}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          data-testid={collapsed ? "button-expand-sidebar" : "button-collapse-sidebar"}
+          className="absolute top-20 -right-3 z-20 h-7 w-7 rounded-full border flex items-center justify-center shadow-sm transition-colors"
+          style={{
+            background: "var(--surface)",
+            borderColor: "var(--border)",
+            color: "var(--muted)",
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = "var(--default)";
+            e.currentTarget.style.color = "var(--foreground)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = "var(--surface)";
+            e.currentTarget.style.color = "var(--muted)";
+          }}
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-3.5 w-3.5" />
+          ) : (
+            <PanelLeftClose className="h-3.5 w-3.5" />
+          )}
+        </button>
+      </div>
 
       {/* Mobile drawer */}
       <Drawer isOpen={mobileOpen} onOpenChange={setMobileOpen}>
@@ -238,58 +267,35 @@ function SidebarInner({
         className="h-14 md:h-16 flex items-center border-b shrink-0"
         style={{
           borderColor: "var(--border)",
-          paddingLeft: collapsed ? 8 : 20,
-          paddingRight: collapsed ? 8 : 12,
-          justifyContent: collapsed ? "center" : "space-between",
+          paddingLeft: collapsed ? 0 : 20,
+          paddingRight: collapsed ? 0 : 12,
+          justifyContent: collapsed ? "center" : "flex-start",
         }}
       >
-        {!collapsed && (
-          <Link
-            href="/app"
-            onClick={onNavigate}
-            className="flex items-center gap-2 font-semibold tracking-tight"
-            style={{ color: "var(--foreground)" }}
-            data-testid="link-logo"
+        <Link
+          href="/app"
+          onClick={onNavigate}
+          className="flex items-center gap-2 font-semibold tracking-tight"
+          style={{ color: "var(--foreground)" }}
+          data-testid="link-logo"
+        >
+          <span
+            className="inline-flex h-8 w-8 items-center justify-center rounded-md shrink-0"
+            style={{
+              background: "var(--foreground)",
+              color: "var(--background)",
+            }}
           >
-            <span
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md"
-              style={{
-                background: "var(--foreground)",
-                color: "var(--background)",
-              }}
-            >
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <span className="text-[15px]">ContentLab</span>
-          </Link>
-        )}
-        {onToggleCollapse && (
-          <Tooltip>
-            <Tooltip.Trigger>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 w-9 p-0 flex items-center justify-center"
-                onPress={onToggleCollapse}
-                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                data-testid={collapsed ? "button-expand-sidebar" : "button-collapse-sidebar"}
-              >
-                {collapsed ? (
-                  <PanelLeftOpen className="h-[18px] w-[18px]" />
-                ) : (
-                  <PanelLeftClose className="h-[18px] w-[18px]" />
-                )}
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>{collapsed ? "Expand" : "Collapse"}</Tooltip.Content>
-          </Tooltip>
-        )}
+            <Sparkles className="h-4 w-4" />
+          </span>
+          {!collapsed && <span className="text-[15px]">ContentLab</span>}
+        </Link>
       </div>
 
       {/* Nav */}
       <nav
         className="flex-1 overflow-y-auto py-3"
-        style={{ paddingLeft: collapsed ? 8 : 12, paddingRight: collapsed ? 8 : 12 }}
+        style={{ paddingLeft: collapsed ? 18 : 12, paddingRight: collapsed ? 18 : 12 }}
       >
         <ul className="space-y-1.5">
           {NAV_ITEMS.map((item) => (
@@ -306,11 +312,11 @@ function SidebarInner({
 
       {/* Footer actions */}
       <div
-        className="border-t shrink-0 py-3 space-y-1.5"
+        className="border-t shrink-0 py-3 flex flex-col gap-1.5"
         style={{
           borderColor: "var(--border)",
-          paddingLeft: collapsed ? 8 : 12,
-          paddingRight: collapsed ? 8 : 12,
+          paddingLeft: collapsed ? 18 : 12,
+          paddingRight: collapsed ? 18 : 12,
         }}
       >
         <FooterAction
@@ -353,7 +359,9 @@ function NavRow({
       data-testid={`nav-${item.href.replace(/\//g, "-")}`}
       className="flex items-center gap-3 rounded-lg text-sm font-medium transition-colors"
       style={{
-        height: collapsed ? 44 : 38,
+        height: 40,
+        width: collapsed ? 40 : "auto",
+        margin: collapsed ? "0 auto" : undefined,
         padding: collapsed ? "0" : "0 12px",
         justifyContent: collapsed ? "center" : "flex-start",
         background: active ? "var(--foreground)" : "transparent",
@@ -375,7 +383,7 @@ function NavRow({
   );
 
   return (
-    <li>
+    <li className={collapsed ? "flex justify-center" : ""}>
       {collapsed ? (
         <Tooltip>
           <Tooltip.Trigger>{inner}</Tooltip.Trigger>
@@ -409,9 +417,11 @@ function FooterAction({
 }) {
   const body = (
     <span
-      className="flex items-center gap-3 w-full rounded-lg text-sm font-medium"
+      className="flex items-center gap-3 rounded-lg text-sm font-medium transition-colors"
       style={{
-        height: 38,
+        height: 40,
+        width: collapsed ? 40 : "100%",
+        margin: collapsed ? "0 auto" : undefined,
         padding: collapsed ? "0" : "0 12px",
         justifyContent: collapsed ? "center" : "flex-start",
         color: "var(--muted)",
@@ -428,10 +438,12 @@ function FooterAction({
 
   const wrap = (child: React.ReactNode) =>
     collapsed ? (
-      <Tooltip>
-        <Tooltip.Trigger>{child}</Tooltip.Trigger>
-        <Tooltip.Content>{label}</Tooltip.Content>
-      </Tooltip>
+      <div className="block w-full">
+        <Tooltip>
+          <Tooltip.Trigger>{child}</Tooltip.Trigger>
+          <Tooltip.Content>{label}</Tooltip.Content>
+        </Tooltip>
+      </div>
     ) : (
       child
     );
@@ -443,7 +455,14 @@ function FooterAction({
         target={external ? "_blank" : undefined}
         rel={external ? "noreferrer" : undefined}
         data-testid={testId}
-        className="block rounded-lg hover:bg-[var(--default)]"
+        className="block rounded-lg"
+        style={{ width: collapsed ? 40 : "100%", margin: collapsed ? "0 auto" : undefined }}
+        onMouseEnter={(e) => {
+          (e.currentTarget as HTMLAnchorElement).style.background = "var(--default)";
+        }}
+        onMouseLeave={(e) => {
+          (e.currentTarget as HTMLAnchorElement).style.background = "transparent";
+        }}
       >
         {body}
       </a>,
@@ -455,7 +474,14 @@ function FooterAction({
       onClick={onPress}
       disabled={loading}
       data-testid={testId}
-      className="block w-full rounded-lg hover:bg-[var(--default)] disabled:opacity-60"
+      className="block rounded-lg disabled:opacity-60"
+      style={{ width: collapsed ? 40 : "100%", margin: collapsed ? "0 auto" : undefined }}
+      onMouseEnter={(e) => {
+        (e.currentTarget as HTMLButtonElement).style.background = "var(--default)";
+      }}
+      onMouseLeave={(e) => {
+        (e.currentTarget as HTMLButtonElement).style.background = "transparent";
+      }}
     >
       {body}
     </button>,
