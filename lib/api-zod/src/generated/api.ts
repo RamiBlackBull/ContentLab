@@ -49,6 +49,7 @@ export const SignupTrialBody = zod.object({
   lastName: zod.string(),
   email: zod.string(),
   phone: zod.string(),
+  state: zod.string(),
   businessName: zod.string().nullish(),
   about: zod.string().nullish(),
   password: zod.string(),

@@ -827,6 +827,7 @@ components:
         lastName: { type: string }
         email: { type: string }
         phone: { type: string }
+        state: { type: string }
         businessName:
           type: ["string", "null"]
         about:
@@ -836,7 +837,7 @@ components:
           type: object
           additionalProperties:
             type: string
-      required: [firstName, lastName, email, phone, password]
+      required: [firstName, lastName, email, phone, state, password]
 
     LoginBody:
       type: object

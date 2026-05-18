@@ -59,6 +59,7 @@ export interface SignupTrialBody {
   lastName: string;
   email: string;
   phone: string;
+  state: string;
   /** @nullable */
   businessName?: string | null;
   /** @nullable */

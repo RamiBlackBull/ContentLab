@@ -57,6 +57,7 @@ router.post("/auth/signup-trial", async (req, res): Promise<void> => {
       firstName: data.firstName,
       lastName: data.lastName,
       phone: data.phone,
+      state: data.state,
       businessName: data.businessName ?? null,
       about: data.about ?? null,
       formData: data.formData ?? {},

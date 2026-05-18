@@ -7,6 +7,7 @@ export const usersTable = pgTable("users", {
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   phone: text("phone").notNull(),
+  state: text("state").notNull().default(""),
   businessName: text("business_name"),
   about: text("about"),
   formData: jsonb("form_data").notNull().default({}),
