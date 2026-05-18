@@ -490,13 +490,12 @@ export default function Generate() {
           {!generatedOutput && isPending && <LoadingResults />}
           {generatedOutput && (
             <Card className="overflow-hidden h-full flex flex-col rounded-2xl">
-              <div
-                className="flex items-center justify-between gap-2 border-b px-4 py-3"
-                style={{ borderColor: "var(--border)", background: "var(--foreground)", color: "var(--background)" }}
-              >
+              <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4" />
-                  <span className="text-sm font-semibold">Your results</span>
+                  <Sparkles className="h-4 w-4" style={{ color: "var(--foreground)" }} />
+                  <span className="text-sm font-semibold" style={{ color: "var(--foreground)" }}>
+                    Your results
+                  </span>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -505,7 +504,7 @@ export default function Generate() {
                     disabled={isPending || !canGenerate || !lastInputsRef.current || isOutputAtCap(generatedOutput)}
                     data-testid="button-more-variations"
                     className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    style={{ background: "var(--background)", color: "var(--foreground)" }}
+                    style={{ background: "var(--foreground)", color: "var(--background)" }}
                   >
                     <Plus className="mr-1.5 h-3.5 w-3.5" />
                     More
@@ -515,8 +514,8 @@ export default function Generate() {
                     onClick={() => handleSubmit(onSubmit)()}
                     disabled={isPending || !canGenerate}
                     data-testid="button-regenerate"
-                    className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    style={{ background: "var(--background)", color: "var(--foreground)" }}
+                    className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed border"
+                    style={{ background: "var(--surface)", color: "var(--foreground)", borderColor: "var(--border)" }}
                   >
                     {isPending ? <Spinner className="mr-1.5 h-3.5 w-3.5" /> : <RotateCw className="mr-1.5 h-3.5 w-3.5" />}
                     Regenerate
