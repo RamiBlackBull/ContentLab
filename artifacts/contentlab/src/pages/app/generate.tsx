@@ -17,31 +17,20 @@ import {
   FormField as FormFieldSchema,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+  Alert,
+  Button,
+  Card,
+  Chip,
+  Disclosure,
+  Modal,
+  Spinner,
+  Tabs,
+  TextArea,
+  Input,
+} from "@heroui/react";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Loader2,
   Copy,
   CheckCircle2,
   AlertCircle,
@@ -51,18 +40,11 @@ import {
   Minus,
   RotateCw,
   ChevronDown,
-  ChevronUp,
   FileText,
   Megaphone,
   Zap,
+  Edit2,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 
 const formSchema = z.object({
   topic: z.string().min(3, "Topic must be at least 3 characters"),
@@ -84,6 +66,9 @@ const MODES = [
   { id: CreateGenerationBodyMode.adcopy, label: "Ad Copy", icon: Megaphone },
 ];
 
+const PLATFORMS = ["TikTok", "Instagram Reels", "YouTube Shorts", "LinkedIn", "Twitter", "Other"];
+const LENGTHS = ["Short", "Medium", "Long"];
+
 export default function Generate() {
   const { data: me } = useGetMe();
   const { data: schemas } = useGetPublicFormSchemas();
@@ -99,13 +84,11 @@ export default function Generate() {
 
   const [mode, setMode] = useState<CreateGenerationBodyMode>(CreateGenerationBodyMode.hook_script);
   const [variations, setVariations] = useState(3);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [generatedOutput, setGeneratedOutput] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<number | null>(null);
   const lastInputsRef = useRef<{ mode: CreateGenerationBodyMode; inputs: GenerationInputs } | null>(null);
-  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
-  const [upgradeDialogReason, setUpgradeDialogReason] = useState("");
-
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeReason, setUpgradeReason] = useState("");
   const resultsTopRef = useRef<HTMLDivElement>(null);
 
   const form = useForm<FormValues>({
@@ -121,24 +104,20 @@ export default function Generate() {
     },
   });
 
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = form;
+
   const onSubmit = (values: FormValues) => {
     if (mode === CreateGenerationBodyMode.adcopy && !(values.transcript ?? "").trim()) {
-      form.setError("transcript", {
-        type: "manual",
-        message: "For ad-copy-only mode, paste a transcript or describe the source content/image.",
-      });
       toast({
         variant: "destructive",
-        title: "Transcript or content description required",
-        description: "Ad-copy-only mode needs source material to generate from.",
+        title: "Transcript required",
+        description: "Ad-copy mode needs source material to work with.",
       });
-      setAdvancedOpen(true);
       return;
     }
     for (const f of genFields) {
       if (f.required && !(extras[f.id] ?? "").trim()) {
         toast({ variant: "destructive", title: `${f.label} is required` });
-        setAdvancedOpen(true);
         return;
       }
     }
@@ -150,7 +129,7 @@ export default function Generate() {
     if (values.cta) inputs.cta = values.cta;
     if (values.transcript) inputs.transcript = values.transcript;
     const extrasFiltered = Object.fromEntries(
-      Object.entries(extras).filter(([, v]) => v && v.trim() !== "")
+      Object.entries(extras).filter(([, v]) => v && v.trim() !== ""),
     );
     if (Object.keys(extrasFiltered).length) inputs.extras = extrasFiltered;
 
@@ -169,22 +148,21 @@ export default function Generate() {
         onError: (err) => {
           if (err instanceof ApiError && err.status === 402) {
             const data = err.data as QuotaError | undefined;
-            setUpgradeDialogReason(
+            setUpgradeReason(
               data?.reason === "trial_expired"
                 ? "Your trial has expired."
-                : "You have reached your daily generation limit."
+                : "You have reached your daily generation limit.",
             );
-            setUpgradeDialogOpen(true);
+            setUpgradeOpen(true);
           } else {
             toast({
               variant: "destructive",
               title: "Generation failed",
-              description:
-                (err instanceof Error ? err.message : null) || "An error occurred.",
+              description: (err instanceof Error ? err.message : null) || "An error occurred.",
             });
           }
         },
-      }
+      },
     );
   };
 
@@ -221,12 +199,12 @@ export default function Generate() {
         onError: (err) => {
           if (err instanceof ApiError && err.status === 402) {
             const data = err.data as QuotaError | undefined;
-            setUpgradeDialogReason(
+            setUpgradeReason(
               data?.reason === "trial_expired"
                 ? "Your trial has expired."
                 : "You have reached your daily generation limit.",
             );
-            setUpgradeDialogOpen(true);
+            setUpgradeOpen(true);
           } else {
             toast({
               variant: "destructive",
@@ -242,9 +220,9 @@ export default function Generate() {
   const isOutputAtCap = (out: GenerationOutput): boolean =>
     Math.max(out.hooks?.length ?? 0, out.scripts?.length ?? 0, out.adCopy?.length ?? 0) >= 5;
 
-  const handleCopy = (text: string, type: string, idx: number) => {
+  const handleCopy = (text: string, label: string, idx: number) => {
     navigator.clipboard.writeText(text);
-    toast({ title: "Copied", description: `${type} variation ${idx + 1} copied to clipboard` });
+    toast({ title: "Copied", description: `${label} #${idx + 1} copied` });
   };
 
   const handleSaveEdit = (type: keyof GenerationOutput, idx: number, newText: string) => {
@@ -262,7 +240,7 @@ export default function Generate() {
           setGeneratedOutput(newOutput);
           queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetGenerationQueryKey(generationId) });
-          toast({ title: "Edit saved" });
+          toast({ title: "Saved" });
         },
         onError: (err) => {
           toast({
@@ -270,8 +248,8 @@ export default function Generate() {
             title: "Save failed",
             description: (err instanceof Error ? err.message : null) || "An error occurred.",
           });
-        }
-      }
+        },
+      },
     );
   };
 
@@ -279,11 +257,11 @@ export default function Generate() {
 
   useEffect(() => {
     if (me?.quota && !me.quota.canGenerate && me.quota.blockReason) {
-      if (me.quota.blockReason === "trial_expired") {
-        setUpgradeDialogReason("Your trial has expired.");
-      } else {
-        setUpgradeDialogReason("You have reached your daily generation limit.");
-      }
+      setUpgradeReason(
+        me.quota.blockReason === "trial_expired"
+          ? "Your trial has expired."
+          : "You have reached your daily generation limit.",
+      );
     }
   }, [me]);
 
@@ -299,40 +277,47 @@ export default function Generate() {
 
   const [activeTab, setActiveTab] = useState<string>("hooks");
   useEffect(() => {
-    if (tabs.length && !tabs.find(t => t.key === activeTab)) {
+    if (tabs.length && !tabs.find((t) => t.key === activeTab)) {
       setActiveTab(tabs[0].key);
     }
   }, [tabs, activeTab]);
 
   const isPending = createGeneration.isPending;
+  const platform = watch("platform") || "TikTok";
+  const length = watch("length") || "Short";
 
   return (
     <div className="space-y-6 pb-12">
       {/* Page header */}
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-3xl font-serif font-bold tracking-tight">Create</h1>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Pick a mode, describe your topic, and BlackBull AI will draft high-converting content for you.
-          </p>
-        </div>
+      <div>
+        <h1
+          className="text-2xl md:text-3xl font-semibold tracking-tight"
+          style={{ color: "var(--foreground)" }}
+        >
+          Create
+        </h1>
+        <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>
+          Pick a mode, describe your topic, and ContentLab will draft high-converting content for you.
+        </p>
       </div>
 
       {!canGenerate && me?.quota?.blockReason && (
-        <Card className="border-destructive/50 bg-destructive/5">
-          <CardContent className="flex items-center justify-between p-4">
-            <div className="flex items-center space-x-3">
-              <AlertCircle className="h-5 w-5 text-destructive" />
-              <div>
-                <p className="font-medium text-destructive text-sm">Generation paused</p>
-                <p className="text-xs text-destructive/80">
-                  {me.quota.blockReason === "trial_expired" ? "Your free trial has expired." : "You've hit today's free limit."}
-                </p>
-              </div>
-            </div>
-            <Button variant="destructive" size="sm" onClick={() => setUpgradeDialogOpen(true)}>Upgrade</Button>
-          </CardContent>
-        </Card>
+        <Alert status="danger">
+          <Alert.Indicator>
+            <AlertCircle className="h-5 w-5" />
+          </Alert.Indicator>
+          <Alert.Content>
+            <Alert.Title>Generation paused</Alert.Title>
+            <Alert.Description>
+              {me.quota.blockReason === "trial_expired"
+                ? "Your free trial has expired."
+                : "You've hit today's free limit."}
+            </Alert.Description>
+          </Alert.Content>
+          <Button size="sm" variant="primary" onPress={() => setUpgradeOpen(true)}>
+            Upgrade
+          </Button>
+        </Alert>
       )}
 
       {/* Mode segmented row */}
@@ -346,11 +331,12 @@ export default function Generate() {
               type="button"
               onClick={() => setMode(m.id as CreateGenerationBodyMode)}
               data-testid={`button-mode-${m.id}`}
-              className={`group inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all ${
-                active
-                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "border-border bg-card hover:border-primary/50 hover:bg-accent"
-              }`}
+              className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all"
+              style={{
+                borderColor: active ? "var(--accent)" : "var(--border)",
+                background: active ? "var(--accent)" : "var(--surface)",
+                color: active ? "var(--accent-foreground)" : "var(--foreground)",
+              }}
             >
               <Icon className="h-4 w-4" />
               {m.label}
@@ -363,192 +349,118 @@ export default function Generate() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] items-start">
         {/* Form panel */}
         <Card className="lg:sticky lg:top-4 overflow-hidden">
-          <CardContent className="p-5 space-y-5">
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" id="generate-form">
-                <FormField
-                  control={form.control}
-                  name="topic"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Topic</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          placeholder="What do you want to talk about? e.g. 5 ways small businesses can save on taxes."
-                          className="min-h-[88px] resize-none text-base"
-                          data-testid="input-topic"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+          <Card.Content className="p-5">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+              <FieldLabel required>Topic</FieldLabel>
+              <div className="-mt-3">
+                <TextArea
+                  placeholder="What do you want to talk about? e.g. 5 ways small businesses can save on taxes."
+                  rows={3}
+                  data-testid="input-topic"
+                  {...register("topic")}
                 />
-
-                <div className="grid grid-cols-2 gap-3">
-                  <FormField
-                    control={form.control}
-                    name="platform"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Platform</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-platform">
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="TikTok">TikTok</SelectItem>
-                            <SelectItem value="Instagram Reels">Instagram Reels</SelectItem>
-                            <SelectItem value="YouTube Shorts">YouTube Shorts</SelectItem>
-                            <SelectItem value="LinkedIn">LinkedIn</SelectItem>
-                            <SelectItem value="Twitter">Twitter</SelectItem>
-                            <SelectItem value="Other">Other</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="length"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Length</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-length">
-                              <SelectValue />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="Short">Short</SelectItem>
-                            <SelectItem value="Medium">Medium</SelectItem>
-                            <SelectItem value="Long">Long</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Variations</Label>
-                  <NumberStepper
-                    value={variations}
-                    onChange={setVariations}
-                    min={1}
-                    max={5}
-                    testId="variations"
-                  />
-                </div>
-
-                {/* Advanced disclosure */}
-                <button
-                  type="button"
-                  onClick={() => setAdvancedOpen((o) => !o)}
-                  className="flex w-full items-center justify-between rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground hover:bg-accent transition"
-                  data-testid="button-toggle-advanced"
-                >
-                  <span>Advanced options {mode === CreateGenerationBodyMode.adcopy && <span className="text-destructive">*</span>}</span>
-                  {advancedOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </button>
-
-                {advancedOpen && (
-                  <div className="space-y-4 rounded-md bg-muted/30 p-4">
-                    <FormField
-                      control={form.control}
-                      name="audience"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Target audience</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g. Small business owners" data-testid="input-audience" {...field} />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="tone"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Tone</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g. Confident, witty" data-testid="input-tone" {...field} />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="cta"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Call to action</FormLabel>
-                          <FormControl>
-                            <Input placeholder="e.g. Click link in bio" data-testid="input-cta" {...field} />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="transcript"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">
-                            Source transcript / notes
-                            {mode === CreateGenerationBodyMode.adcopy ? (
-                              <span className="text-destructive"> *</span>
-                            ) : (
-                              <span className="text-muted-foreground"> (optional)</span>
-                            )}
-                          </FormLabel>
-                          <FormControl>
-                            <Textarea
-                              placeholder="Paste a transcript, blog post, or notes to use as source material…"
-                              className="min-h-[100px]"
-                              data-testid="textarea-transcript"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    {genFields.length > 0 && (
-                      <div className="space-y-3">
-                        {genFields.map((f) => (
-                          <DynamicGenField
-                            key={f.id}
-                            field={f}
-                            value={extras[f.id] ?? ""}
-                            onChange={(v) => setExtra(f.id, v)}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                {errors.topic && (
+                  <p className="text-xs mt-1.5" style={{ color: "var(--danger)" }}>
+                    {errors.topic.message}
+                  </p>
                 )}
+              </div>
 
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="w-full"
-                  disabled={!canGenerate || isPending}
-                  data-testid="button-generate"
-                >
-                  {isPending ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating…</>
-                  ) : (
-                    <><Sparkles className="mr-2 h-4 w-4" /> Generate</>
-                  )}
-                </Button>
-              </form>
-            </Form>
-          </CardContent>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <FieldLabel>Platform</FieldLabel>
+                  <PillSelect
+                    value={platform}
+                    options={PLATFORMS}
+                    onChange={(v) => setValue("platform", v)}
+                    testId="select-platform"
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Length</FieldLabel>
+                  <PillSelect
+                    value={length}
+                    options={LENGTHS}
+                    onChange={(v) => setValue("length", v)}
+                    testId="select-length"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <FieldLabel>Variations</FieldLabel>
+                <NumberStepper
+                  value={variations}
+                  onChange={setVariations}
+                  min={1}
+                  max={5}
+                  testId="variations"
+                />
+              </div>
+
+              <Disclosure>
+                <Disclosure.Heading>
+                  <Disclosure.Trigger className="flex w-full items-center justify-between rounded-md border border-dashed px-3 py-2 text-sm transition" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
+                    <span>
+                      Advanced options
+                      {mode === CreateGenerationBodyMode.adcopy && (
+                        <span style={{ color: "var(--danger)" }}> *</span>
+                      )}
+                    </span>
+                    <Disclosure.Indicator>
+                      <ChevronDown className="h-4 w-4" />
+                    </Disclosure.Indicator>
+                  </Disclosure.Trigger>
+                </Disclosure.Heading>
+                <Disclosure.Content>
+                  <Disclosure.Body className="pt-3 space-y-3">
+                    <div>
+                      <FieldLabel small>Target audience</FieldLabel>
+                      <Input placeholder="e.g. Small business owners" data-testid="input-audience" {...register("audience")} />
+                    </div>
+                    <div>
+                      <FieldLabel small>Tone</FieldLabel>
+                      <Input placeholder="e.g. Confident, witty" data-testid="input-tone" {...register("tone")} />
+                    </div>
+                    <div>
+                      <FieldLabel small>Call to action</FieldLabel>
+                      <Input placeholder="e.g. Click link in bio" data-testid="input-cta" {...register("cta")} />
+                    </div>
+                    <div>
+                      <FieldLabel small required={mode === CreateGenerationBodyMode.adcopy}>
+                        Source transcript / notes
+                      </FieldLabel>
+                      <TextArea
+                        rows={4}
+                        placeholder="Paste a transcript, blog post, or notes to use as source material..."
+                        data-testid="textarea-transcript"
+                        {...register("transcript")}
+                      />
+                    </div>
+                    {genFields.map((f) => (
+                      <DynamicGenField
+                        key={f.id}
+                        field={f}
+                        value={extras[f.id] ?? ""}
+                        onChange={(v) => setExtra(f.id, v)}
+                      />
+                    ))}
+                  </Disclosure.Body>
+                </Disclosure.Content>
+              </Disclosure>
+
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full h-11 rounded-lg text-[15px] font-medium"
+                isDisabled={!canGenerate || isPending}
+                data-testid="button-generate"
+              >
+                {isPending ? <Spinner className="mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                {isPending ? "Generating..." : "Generate"}
+              </Button>
+            </form>
+          </Card.Content>
         </Card>
 
         {/* Results panel */}
@@ -557,68 +469,71 @@ export default function Generate() {
           {!generatedOutput && isPending && <LoadingResults />}
           {generatedOutput && (
             <Card className="overflow-hidden">
-              <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-3">
+              <div
+                className="flex items-center justify-between gap-2 border-b px-4 py-3"
+                style={{ borderColor: "var(--border)", background: "var(--surface-secondary)" }}
+              >
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
+                  <Sparkles className="h-4 w-4" style={{ color: "var(--accent)" }} />
                   <span className="text-sm font-semibold">Your results</span>
                 </div>
                 <div className="flex gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
-                    onClick={handleMoreVariations}
-                    disabled={isPending || !canGenerate || !lastInputsRef.current || isOutputAtCap(generatedOutput)}
+                    onPress={handleMoreVariations}
+                    isDisabled={isPending || !canGenerate || !lastInputsRef.current || isOutputAtCap(generatedOutput)}
                     data-testid="button-more-variations"
-                    title={isOutputAtCap(generatedOutput) ? "Maximum 5 variations per category" : "Generate additional variations"}
                   >
-                    {isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1.5 h-3.5 w-3.5" />}
+                    <Plus className="mr-1.5 h-3.5 w-3.5" />
                     More
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
-                    onClick={form.handleSubmit(onSubmit)}
-                    disabled={isPending || !canGenerate}
+                    onPress={() => handleSubmit(onSubmit)()}
+                    isDisabled={isPending || !canGenerate}
                     data-testid="button-regenerate"
                   >
-                    {isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RotateCw className="mr-1.5 h-3.5 w-3.5" />}
+                    {isPending ? <Spinner className="mr-1.5 h-3.5 w-3.5" /> : <RotateCw className="mr-1.5 h-3.5 w-3.5" />}
                     Regenerate
                   </Button>
                 </div>
               </div>
 
-              <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="w-full justify-start rounded-none border-b border-border bg-transparent px-2 h-auto p-0">
+              <Tabs selectedKey={activeTab} onSelectionChange={(k) => setActiveTab(String(k))}>
+                <Tabs.List className="px-3 pt-2">
                   {tabs.map((t) => {
                     const Icon = t.icon;
                     return (
-                      <TabsTrigger
-                        key={t.key}
-                        value={t.key}
-                        className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-3 text-sm font-medium gap-2"
-                        data-testid={`tab-${t.key}`}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {t.label}
-                        <span className="ml-1 rounded-full bg-muted px-1.5 text-xs font-normal tabular-nums">{t.items.length}</span>
-                      </TabsTrigger>
+                      <Tabs.Tab key={t.key} id={t.key} data-testid={`tab-${t.key}`}>
+                        <span className="inline-flex items-center gap-2">
+                          <Icon className="h-4 w-4" />
+                          {t.label}
+                          <span
+                            className="rounded-full px-1.5 text-[10px] font-medium tabular-nums"
+                            style={{ background: "var(--default)", color: "var(--foreground)" }}
+                          >
+                            {t.items.length}
+                          </span>
+                        </span>
+                      </Tabs.Tab>
                     );
                   })}
-                </TabsList>
-
+                </Tabs.List>
                 {tabs.map((t) => (
-                  <TabsContent key={t.key} value={t.key} className="m-0 p-4 space-y-3">
+                  <Tabs.Panel key={t.key} id={t.key} className="p-4 space-y-3">
                     {t.items.map((text, idx) => (
                       <VariationCard
                         key={`${t.key}-${idx}`}
-                        type={t.key}
+                        type={String(t.key)}
                         idx={idx}
                         text={text}
                         onCopy={() => handleCopy(text, t.label, idx)}
                         onSave={(newText) => handleSaveEdit(t.key, idx, newText)}
                       />
                     ))}
-                  </TabsContent>
+                  </Tabs.Panel>
                 ))}
               </Tabs>
             </Card>
@@ -626,134 +541,95 @@ export default function Generate() {
         </div>
       </div>
 
-      <Dialog open={upgradeDialogOpen} onOpenChange={setUpgradeDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Upgrade to Continue</DialogTitle>
-            <DialogDescription>{upgradeDialogReason}</DialogDescription>
-          </DialogHeader>
-          <div className="py-2">
-            <p className="text-sm text-muted-foreground mb-4">
-              Subscribe to a paid plan on the BlackBull Marketplace to unlock unlimited generations.
-            </p>
-            <Button
-              className="w-full"
-              onClick={() => {
-                const url = me?.quota?.upgradeUrl;
-                if (url) window.open(url, "_blank", "noopener,noreferrer");
-                setUpgradeDialogOpen(false);
-              }}
-              disabled={!me?.quota?.upgradeUrl}
-              data-testid="button-marketplace"
-            >
-              Visit BlackBull Marketplace
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Upgrade modal */}
+      <Modal isOpen={upgradeOpen} onOpenChange={setUpgradeOpen}>
+        <Modal.Backdrop />
+        <Modal.Container placement="center" size="sm">
+          <Modal.Dialog aria-label="Upgrade required">
+            <div className="bb-theme p-6 space-y-4" style={{ background: "var(--overlay)", color: "var(--foreground)" }}>
+              <div>
+                <h2 className="text-lg font-semibold">Upgrade to continue</h2>
+                <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>
+                  {upgradeReason}
+                </p>
+              </div>
+              <p className="text-sm" style={{ color: "var(--muted)" }}>
+                Subscribe on the BlackBull Marketplace to unlock unlimited generations.
+              </p>
+              <Button
+                variant="primary"
+                className="w-full h-11 rounded-lg"
+                onPress={() => {
+                  const url = me?.quota?.upgradeUrl;
+                  if (url) window.open(url, "_blank", "noopener,noreferrer");
+                  setUpgradeOpen(false);
+                }}
+                isDisabled={!me?.quota?.upgradeUrl}
+                data-testid="button-marketplace"
+              >
+                Visit BlackBull Marketplace
+              </Button>
+            </div>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal>
     </div>
   );
 }
 
-function EmptyResults({ mode }: { mode: CreateGenerationBodyMode }) {
-  const label = MODES.find((m) => m.id === mode)?.label ?? "content";
-  return (
-    <Card className="border-dashed">
-      <CardContent className="flex flex-col items-center justify-center text-center py-16 px-6">
-        <div className="rounded-full bg-primary/10 p-4 mb-4">
-          <Sparkles className="h-8 w-8 text-primary" />
-        </div>
-        <h3 className="text-lg font-serif font-semibold">Your {label.toLowerCase()} will appear here</h3>
-        <p className="text-sm text-muted-foreground mt-2 max-w-sm">
-          Fill in a topic on the left and hit <span className="font-medium text-foreground">Generate</span>. Each variation will be editable and copyable in one click.
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function LoadingResults() {
-  return (
-    <Card>
-      <CardContent className="py-12 px-6 space-y-4">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          Drafting your content with BlackBull AI…
-        </div>
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="rounded-md border border-border p-4 space-y-2 animate-pulse">
-              <div className="h-3 w-3/4 bg-muted rounded" />
-              <div className="h-3 w-2/3 bg-muted rounded" />
-              <div className="h-3 w-1/2 bg-muted rounded" />
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function DynamicGenField({
-  field,
-  value,
-  onChange,
+function FieldLabel({
+  children,
+  required,
+  small,
 }: {
-  field: FormFieldSchema;
-  value: string;
-  onChange: (v: string) => void;
+  children: React.ReactNode;
+  required?: boolean;
+  small?: boolean;
 }) {
-  if (field.type === "select") {
-    return (
-      <div className="space-y-1.5">
-        <Label htmlFor={`gen-extra-${field.id}`} className="text-xs">
-          {field.label}
-          {field.required ? " *" : ""}
-        </Label>
-        <Select value={value} onValueChange={onChange}>
-          <SelectTrigger id={`gen-extra-${field.id}`} data-testid={`select-gen-extra-${field.id}`}>
-            <SelectValue placeholder={field.placeholder ?? "Select..."} />
-          </SelectTrigger>
-          <SelectContent>
-            {(field.options ?? []).map((o) => (
-              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    );
-  }
-  if (field.type === "textarea") {
-    return (
-      <div className="space-y-1.5">
-        <Label htmlFor={`gen-extra-${field.id}`} className="text-xs">
-          {field.label}
-          {field.required ? " *" : ""}
-        </Label>
-        <Textarea
-          id={`gen-extra-${field.id}`}
-          rows={3}
-          placeholder={field.placeholder ?? ""}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          data-testid={`input-gen-extra-${field.id}`}
-        />
-      </div>
-    );
-  }
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={`gen-extra-${field.id}`} className="text-xs">
-        {field.label}
-        {field.required ? " *" : ""}
-      </Label>
-      <Input
-        id={`gen-extra-${field.id}`}
-        type={field.type === "email" ? "email" : field.type === "tel" ? "tel" : "text"}
-        placeholder={field.placeholder ?? ""}
+    <label
+      className={`block font-semibold mb-1.5 ${small ? "text-[11px]" : "text-xs"} uppercase tracking-wide`}
+      style={{ color: "var(--muted)" }}
+    >
+      {children}
+      {required && <span style={{ color: "var(--danger)" }}> *</span>}
+    </label>
+  );
+}
+
+function PillSelect({
+  value,
+  options,
+  onChange,
+  testId,
+}: {
+  value: string;
+  options: string[];
+  onChange: (v: string) => void;
+  testId?: string;
+}) {
+  return (
+    <div className="relative">
+      <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        data-testid={`input-gen-extra-${field.id}`}
+        data-testid={testId}
+        className="w-full appearance-none rounded-md border px-3 py-2 pr-8 text-sm font-medium focus:outline-none"
+        style={{
+          background: "var(--field-background)",
+          color: "var(--field-foreground)",
+          borderColor: "var(--border)",
+        }}
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2"
+        style={{ color: "var(--muted)" }}
       />
     </div>
   );
@@ -772,22 +648,21 @@ function NumberStepper({
   max: number;
   testId: string;
 }) {
-  const dec = () => onChange(Math.max(min, value - 1));
-  const inc = () => onChange(Math.min(max, value + 1));
   return (
     <div
-      className="inline-flex items-center rounded-md border border-border bg-background"
+      className="inline-flex items-center rounded-md border overflow-hidden"
+      style={{ borderColor: "var(--border)", background: "var(--field-background)" }}
       data-testid={`stepper-${testId}`}
     >
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        className="h-9 w-9 rounded-r-none p-0"
-        onClick={dec}
-        disabled={value <= min}
-        aria-label="Decrease"
+        className="h-9 w-9 rounded-none p-0"
+        onPress={() => onChange(Math.max(min, value - 1))}
+        isDisabled={value <= min}
         data-testid={`button-${testId}-dec`}
+        aria-label="Decrease"
       >
         <Minus className="h-4 w-4" />
       </Button>
@@ -801,15 +676,65 @@ function NumberStepper({
         type="button"
         variant="ghost"
         size="sm"
-        className="h-9 w-9 rounded-l-none p-0"
-        onClick={inc}
-        disabled={value >= max}
-        aria-label="Increase"
+        className="h-9 w-9 rounded-none p-0"
+        onPress={() => onChange(Math.min(max, value + 1))}
+        isDisabled={value >= max}
         data-testid={`button-${testId}-inc`}
+        aria-label="Increase"
       >
         <Plus className="h-4 w-4" />
       </Button>
     </div>
+  );
+}
+
+function EmptyResults({ mode }: { mode: CreateGenerationBodyMode }) {
+  const label = MODES.find((m) => m.id === mode)?.label ?? "content";
+  return (
+    <Card className="border-dashed">
+      <Card.Content className="flex flex-col items-center justify-center text-center py-16 px-6">
+        <div
+          className="rounded-full p-4 mb-4"
+          style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+        >
+          <Sparkles className="h-8 w-8" />
+        </div>
+        <h3 className="text-lg font-semibold">Your {label.toLowerCase()} will appear here</h3>
+        <p className="text-sm mt-2 max-w-sm" style={{ color: "var(--muted)" }}>
+          Fill in a topic on the left and hit{" "}
+          <span className="font-medium" style={{ color: "var(--foreground)" }}>
+            Generate
+          </span>
+          . Each variation is editable and copyable in one click.
+        </p>
+      </Card.Content>
+    </Card>
+  );
+}
+
+function LoadingResults() {
+  return (
+    <Card>
+      <Card.Content className="py-12 px-6 space-y-4">
+        <div className="flex items-center gap-3 text-sm" style={{ color: "var(--muted)" }}>
+          <Spinner className="h-4 w-4" />
+          Drafting your content with ContentLab AI...
+        </div>
+        <div className="space-y-3">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="rounded-md border p-4 space-y-2 animate-pulse"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <div className="h-3 w-3/4 rounded" style={{ background: "var(--default)" }} />
+              <div className="h-3 w-2/3 rounded" style={{ background: "var(--default)" }} />
+              <div className="h-3 w-1/2 rounded" style={{ background: "var(--default)" }} />
+            </div>
+          ))}
+        </div>
+      </Card.Content>
+    </Card>
   );
 }
 
@@ -818,7 +743,7 @@ function VariationCard({
   idx,
   text,
   onCopy,
-  onSave
+  onSave,
 }: {
   type: string;
   idx: number;
@@ -828,8 +753,9 @@ function VariationCard({
 }) {
   const [value, setValue] = useState(text);
   const [isEditing, setIsEditing] = useState(false);
-
-  useEffect(() => { setValue(text); }, [text]);
+  useEffect(() => {
+    setValue(text);
+  }, [text]);
 
   const handleSave = () => {
     onSave(value);
@@ -838,42 +764,107 @@ function VariationCard({
 
   return (
     <div
-      className="group rounded-lg border border-border bg-card p-4 transition hover:border-primary/40 hover:shadow-sm"
+      className="group rounded-lg border p-4 transition hover:shadow-sm"
+      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       data-testid={`card-variation-${type}-${idx}`}
     >
       <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary text-[10px] font-bold">
-            {idx + 1}
-          </span>
-          Variation {idx + 1}
-        </div>
-        <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition">
+        <Chip size="sm" variant="soft">
+          #{idx + 1}
+        </Chip>
+        <div className="flex items-center gap-1">
           {isEditing ? (
-            <Button variant="default" size="sm" onClick={handleSave} data-testid={`button-save-${type}-${idx}`}>
+            <Button
+              variant="primary"
+              size="sm"
+              onPress={handleSave}
+              data-testid={`button-save-${type}-${idx}`}
+            >
               <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
               Save
             </Button>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setIsEditing(true)}>
+            <Button variant="ghost" size="sm" onPress={() => setIsEditing(true)}>
+              <Edit2 className="h-3.5 w-3.5 mr-1.5" />
               Edit
             </Button>
           )}
-          <Button variant="ghost" size="sm" onClick={onCopy} data-testid={`button-copy-${type}-${idx}`}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onPress={onCopy}
+            data-testid={`button-copy-${type}-${idx}`}
+          >
             <Copy className="h-3.5 w-3.5 mr-1.5" />
             Copy
           </Button>
         </div>
       </div>
       {isEditing ? (
-        <Textarea
+        <TextArea
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          className="min-h-[120px] text-sm"
+          onChange={(e) => setValue((e.target as HTMLTextAreaElement).value)}
+          rows={5}
         />
       ) : (
         <div className="whitespace-pre-wrap text-sm leading-relaxed">{text}</div>
       )}
+    </div>
+  );
+}
+
+function DynamicGenField({
+  field,
+  value,
+  onChange,
+}: {
+  field: FormFieldSchema;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  if (field.type === "select") {
+    return (
+      <div>
+        <FieldLabel small required={field.required}>
+          {field.label}
+        </FieldLabel>
+        <PillSelect
+          value={value || (field.options?.[0]?.value ?? "")}
+          options={(field.options ?? []).map((o) => o.value)}
+          onChange={onChange}
+          testId={`select-gen-extra-${field.id}`}
+        />
+      </div>
+    );
+  }
+  if (field.type === "textarea") {
+    return (
+      <div>
+        <FieldLabel small required={field.required}>
+          {field.label}
+        </FieldLabel>
+        <TextArea
+          rows={3}
+          placeholder={field.placeholder ?? ""}
+          value={value}
+          onChange={(e) => onChange((e.target as HTMLTextAreaElement).value)}
+          data-testid={`input-gen-extra-${field.id}`}
+        />
+      </div>
+    );
+  }
+  return (
+    <div>
+      <FieldLabel small required={field.required}>
+        {field.label}
+      </FieldLabel>
+      <Input
+        type={field.type === "email" ? "email" : field.type === "tel" ? "tel" : "text"}
+        placeholder={field.placeholder ?? ""}
+        value={value}
+        onChange={(e) => onChange((e.target as HTMLInputElement).value)}
+        data-testid={`input-gen-extra-${field.id}`}
+      />
     </div>
   );
 }
