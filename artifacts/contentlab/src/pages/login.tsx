@@ -23,7 +23,12 @@ export default function Login() {
   const isAuthed = Boolean(getToken());
   const ssoTried = useRef(false);
 
+  const preview =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("preview") === "1";
+
   useEffect(() => {
+    if (preview) return;
     if (isAuthed) {
       setLocation("/app");
       return;
@@ -39,7 +44,7 @@ export default function Login() {
         // No marketplace session, fall through to manual login.
       },
     });
-  }, [isAuthed, setLocation, sso]);
+  }, [isAuthed, preview, setLocation, sso]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

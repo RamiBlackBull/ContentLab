@@ -27,9 +27,13 @@ export default function StartTrial() {
   const signup = useSignupTrial();
   const isAuthed = Boolean(getToken());
 
+  const preview =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("preview") === "1";
+
   useEffect(() => {
-    if (isAuthed) setLocation("/app");
-  }, [isAuthed, setLocation]);
+    if (isAuthed && !preview) setLocation("/app");
+  }, [isAuthed, preview, setLocation]);
 
   const [formData, setFormData] = useState({
     firstName: "",
