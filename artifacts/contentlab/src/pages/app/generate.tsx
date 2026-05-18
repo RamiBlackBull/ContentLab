@@ -21,7 +21,6 @@ import {
   Alert,
   Button,
   Card,
-  Chip,
   Disclosure,
   Modal,
   Spinner,
@@ -889,10 +888,7 @@ function VariationCard({
       style={{ borderColor: "var(--border)", background: "var(--surface)" }}
       data-testid={`card-variation-${type}-${idx}`}
     >
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <Chip size="sm" variant="soft">
-          #{idx + 1}
-        </Chip>
+      <div className="flex items-center justify-end gap-3 mb-3">
         <div className="flex items-center gap-1">
           {isEditing ? (
             <Button
