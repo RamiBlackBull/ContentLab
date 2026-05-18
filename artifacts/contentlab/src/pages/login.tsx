@@ -90,7 +90,7 @@ export default function Login() {
         </div>
 
         <Card className="w-full">
-          <CardHeader>
+          <CardHeader className="text-center items-center">
             <CardTitle>Welcome back</CardTitle>
             <CardDescription>Sign in to continue creating.</CardDescription>
           </CardHeader>
@@ -131,7 +131,7 @@ export default function Login() {
               <Button
                 type="submit"
                 variant="primary"
-                className="w-full h-11 mt-2 text-[15px] font-medium"
+                className="w-full h-11 mt-2 rounded-lg text-[15px] font-medium"
                 isDisabled={login.isPending}
                 data-testid="button-login"
               >

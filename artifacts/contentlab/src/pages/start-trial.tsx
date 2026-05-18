@@ -168,7 +168,7 @@ export default function StartTrial() {
           <Button
             type="submit"
             variant="primary"
-            className="w-full h-11 mt-1 text-[15px] font-medium"
+            className="w-full h-11 mt-1 rounded-lg text-[15px] font-medium"
             isDisabled={signup.isPending}
             data-testid="button-signup"
           >
