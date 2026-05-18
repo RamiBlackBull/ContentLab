@@ -83,6 +83,7 @@ export default function Landing() {
           lastName: formData.lastName,
           email: formData.email,
           phone: formData.phone,
+          state: "",
           businessName: formData.businessName || null,
           about: formData.about || null,
           password: formData.password,

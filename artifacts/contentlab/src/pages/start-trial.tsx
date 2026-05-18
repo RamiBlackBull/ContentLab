@@ -3,7 +3,7 @@ import { useLocation, Link } from "wouter";
 import { useSignupTrial } from "@workspace/api-client-react";
 import { getToken, setToken } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import { Button, Spinner } from "@heroui/react";
+import { Button, Input, Label, Spinner } from "@heroui/react";
 import { Sparkles, Eye, EyeOff } from "lucide-react";
 
 export default function StartTrial() {
@@ -142,7 +142,10 @@ export default function StartTrial() {
             minLength={8}
             testId="input-password"
             trailing={
-              <PasswordToggle visible={showPw} onClick={() => setShowPw((s) => !s)} />
+              <PasswordToggle
+                visible={showPw}
+                onClick={() => setShowPw((s) => !s)}
+              />
             }
           />
           <FloatingField
@@ -180,7 +183,7 @@ export default function StartTrial() {
           <p className="mt-3 text-sm" style={{ color: "var(--muted)" }}>
             Already have an account?{" "}
             <Link
-              href="/login"
+              href={preview ? "/login?preview=1" : "/login"}
               className="underline font-medium"
               style={{ color: "var(--foreground)" }}
             >
@@ -216,7 +219,7 @@ function FloatingField({
   const filled = value.length > 0;
   return (
     <div className="relative">
-      <input
+      <Input
         id={id}
         type={type}
         autoComplete={autoComplete}
@@ -226,16 +229,11 @@ function FloatingField({
         onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
         placeholder=" "
-        className={`peer w-full h-14 rounded-lg border px-3.5 pt-5 pb-1.5 ${
+        className={`peer h-14 w-full rounded-lg pt-5 pb-1.5 px-3.5 ${
           trailing ? "pr-11" : ""
-        } text-[15px] outline-none transition focus:ring-2 focus:ring-offset-0`}
-        style={{
-          background: "var(--field-background)",
-          color: "var(--field-foreground)",
-          borderColor: "var(--field-border)",
-        }}
+        } text-[15px]`}
       />
-      <label
+      <Label
         htmlFor={id}
         className={`pointer-events-none absolute left-3.5 transition-all
           ${
@@ -247,7 +245,7 @@ function FloatingField({
         style={{ color: "var(--muted)" }}
       >
         {label}
-      </label>
+      </Label>
       {trailing && (
         <div className="absolute right-2 top-1/2 -translate-y-1/2">
           {trailing}

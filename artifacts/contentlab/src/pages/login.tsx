@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Button,
   Input,
+  Label,
   Card,
   CardHeader,
   CardContent,
@@ -93,9 +94,9 @@ export default function Login() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="login-email" className="text-sm font-medium block">
+                <Label htmlFor="login-email" className="text-sm font-medium block">
                   Email
-                </label>
+                </Label>
                 <Input
                   id="login-email"
                   type="email"
@@ -107,12 +108,12 @@ export default function Login() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label
+                <Label
                   htmlFor="login-password"
                   className="text-sm font-medium block"
                 >
                   Password
-                </label>
+                </Label>
                 <Input
                   id="login-password"
                   type="password"
@@ -139,7 +140,10 @@ export default function Login() {
               style={{ color: "var(--muted)" }}
             >
               New here?{" "}
-              <Link href="/start-trial" className="underline">
+              <Link
+                href={preview ? "/start-trial?preview=1" : "/start-trial"}
+                className="underline"
+              >
                 Start a trial
               </Link>
             </p>
