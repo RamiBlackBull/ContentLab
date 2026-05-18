@@ -180,3 +180,68 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+/* ------------------------------------------------------------------
+   Hero UI v3 spike scope — BlackBull theme
+   Scoped to .spike-theme so the rest of the app (shadcn) is untouched.
+   ------------------------------------------------------------------ */
+.spike-theme {
+  /* Restore Hero UI's native tokens (overrides the shadcn :root values
+     for elements inside this wrapper only) */
+  --background: oklch(0.9702 0 0);
+  --foreground: oklch(0.2103 0.0059 285.89);
+  --surface: oklch(100% 0 0);
+  --surface-foreground: var(--foreground);
+  --surface-secondary: oklch(0.9524 0.0013 286.37);
+  --surface-tertiary: oklch(0.9373 0.0013 286.37);
+  --overlay: oklch(100% 0 0);
+  --overlay-foreground: var(--foreground);
+  --muted: oklch(0.5517 0.0138 285.94);
+  --default: oklch(94% 0.001 286.375);
+  --default-foreground: var(--foreground);
+  --border: oklch(90% 0.004 286.32);
+  --separator: oklch(92% 0.004 286.32);
+  --field-background: oklch(100% 0 0);
+  --field-foreground: var(--foreground);
+
+  /* BlackBull brand accent — replaces Hero UI's default blue */
+  --accent: oklch(0% 0 0);
+  --accent-foreground: oklch(100% 0 0);
+  --focus: var(--accent);
+
+  /* Status colors — Hero UI defaults */
+  --success: oklch(0.7329 0.1935 150.81);
+  --success-foreground: oklch(0.2103 0.0059 285.89);
+  --warning: oklch(0.7819 0.1585 72.33);
+  --warning-foreground: oklch(0.2103 0.0059 285.89);
+  --danger: oklch(0.6532 0.2328 25.74);
+  --danger-foreground: oklch(0.9911 0 0);
+
+  background-color: var(--background);
+  color: var(--foreground);
+  min-height: 100vh;
+}
+
+.spike-theme.dark {
+  color-scheme: dark;
+  --background: oklch(12% 0.005 285.823);
+  --foreground: oklch(0.9911 0 0);
+  --surface: oklch(0.2103 0.0059 285.89);
+  --surface-foreground: var(--foreground);
+  --surface-secondary: oklch(0.257 0.0037 286.14);
+  --surface-tertiary: oklch(0.2721 0.0024 247.91);
+  --overlay: oklch(0.2103 0.0059 285.89);
+  --overlay-foreground: var(--foreground);
+  --muted: oklch(70.5% 0.015 286.067);
+  --default: oklch(27.4% 0.006 286.033);
+  --default-foreground: var(--foreground);
+  --border: oklch(28% 0.005 285.823);
+  --separator: oklch(25% 0.005 285.823);
+  --field-background: oklch(0.2103 0.0059 285.89);
+  --field-foreground: var(--foreground);
+
+  /* In dark mode, invert accent to white-on-black for primary buttons */
+  --accent: oklch(0.9911 0 0);
+  --accent-foreground: oklch(0% 0 0);
+  --focus: var(--accent);
+}
