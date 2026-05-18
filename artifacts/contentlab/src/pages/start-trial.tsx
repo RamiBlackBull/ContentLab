@@ -1,10 +1,11 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { useSignupTrial } from "@workspace/api-client-react";
 import { getToken, setToken } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
-import { Button, Input, Label, Spinner } from "@heroui/react";
+import { Button, Spinner } from "@heroui/react";
 import { Sparkles, Eye, EyeOff } from "lucide-react";
+import { FloatingField } from "@/components/floating-field";
 
 export default function StartTrial() {
   const [, setLocation] = useLocation();
@@ -192,65 +193,6 @@ export default function StartTrial() {
           </p>
         </div>
       </div>
-    </div>
-  );
-}
-
-function FloatingField({
-  label,
-  value,
-  onChange,
-  type = "text",
-  autoComplete,
-  minLength,
-  testId,
-  trailing,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  autoComplete?: string;
-  minLength?: number;
-  testId?: string;
-  trailing?: React.ReactNode;
-}) {
-  const id = useId();
-  const filled = value.length > 0;
-  return (
-    <div className="relative">
-      <Input
-        id={id}
-        type={type}
-        autoComplete={autoComplete}
-        required
-        minLength={minLength}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        data-testid={testId}
-        placeholder=" "
-        className={`peer h-14 w-full rounded-lg pt-5 pb-1.5 px-3.5 ${
-          trailing ? "pr-11" : ""
-        } text-[15px]`}
-      />
-      <Label
-        htmlFor={id}
-        className={`pointer-events-none absolute left-3.5 transition-all
-          ${
-            filled
-              ? "top-1.5 text-[11px]"
-              : "top-1/2 -translate-y-1/2 text-[15px]"
-          }
-          peer-focus:top-1.5 peer-focus:-translate-y-0 peer-focus:text-[11px]`}
-        style={{ color: "var(--muted)" }}
-      >
-        {label}
-      </Label>
-      {trailing && (
-        <div className="absolute right-2 top-1/2 -translate-y-1/2">
-          {trailing}
-        </div>
-      )}
     </div>
   );
 }

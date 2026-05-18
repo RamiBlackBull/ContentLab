@@ -5,8 +5,6 @@ import { getToken, setToken } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import {
   Button,
-  Input,
-  Label,
   Card,
   CardHeader,
   CardContent,
@@ -14,7 +12,8 @@ import {
   CardDescription,
   Spinner,
 } from "@heroui/react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Eye, EyeOff } from "lucide-react";
+import { FloatingField } from "@/components/floating-field";
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -27,6 +26,9 @@ export default function Login() {
   const preview =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("preview") === "1";
+  const dark =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("dark") === "1";
 
   useEffect(() => {
     if (preview) return;
@@ -49,6 +51,7 @@ export default function Login() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,62 +75,63 @@ export default function Login() {
     );
   };
 
-  const dark =
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("dark") === "1";
-
   return (
     <div
       className={`bb-theme ${dark ? "dark" : ""} min-h-screen flex flex-col justify-center`}
-      style={{ background: "var(--background)" }}
+      style={{ background: "var(--background)", color: "var(--foreground)" }}
     >
-      <div className="mx-auto w-full max-w-md px-4 py-12">
+      <div className="w-full max-w-[420px] mx-auto px-6 py-10">
         <div className="flex items-center justify-center gap-2 mb-6">
-          <Sparkles className="h-5 w-5" />
-          <span className="font-semibold text-lg">ContentLab by BlackBull</span>
+          <Sparkles className="h-4 w-4" />
+          <span className="font-semibold text-sm">ContentLab</span>
+          <span className="text-xs" style={{ color: "var(--muted)" }}>
+            by BlackBull
+          </span>
         </div>
-        <Card>
+
+        <Card className="w-full">
           <CardHeader>
             <CardTitle>Welcome back</CardTitle>
             <CardDescription>Sign in to continue creating.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="login-email" className="text-sm font-medium block">
-                  Email
-                </Label>
-                <Input
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  data-testid="input-email"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label
-                  htmlFor="login-password"
-                  className="text-sm font-medium block"
-                >
-                  Password
-                </Label>
-                <Input
-                  id="login-password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  data-testid="input-password"
-                />
-              </div>
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <FloatingField
+                label="Email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={setEmail}
+                testId="input-email"
+              />
+              <FloatingField
+                label="Password"
+                type={showPw ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={setPassword}
+                testId="input-password"
+                trailing={
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((s) => !s)}
+                    aria-label={showPw ? "Hide password" : "Show password"}
+                    className="p-2 rounded-md hover:opacity-70"
+                    style={{ color: "var(--muted)" }}
+                    data-testid="button-toggle-password"
+                  >
+                    {showPw ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                }
+              />
               <Button
                 type="submit"
                 variant="primary"
-                className="w-full"
+                className="w-full h-11 mt-2 text-[15px] font-medium"
                 isDisabled={login.isPending}
                 data-testid="button-login"
               >
@@ -136,13 +140,14 @@ export default function Login() {
               </Button>
             </form>
             <p
-              className="mt-4 text-sm text-center"
+              className="mt-5 text-sm text-center"
               style={{ color: "var(--muted)" }}
             >
               New here?{" "}
               <Link
                 href={preview ? "/start-trial?preview=1" : "/start-trial"}
-                className="underline"
+                className="underline font-medium"
+                style={{ color: "var(--foreground)" }}
               >
                 Start a trial
               </Link>
