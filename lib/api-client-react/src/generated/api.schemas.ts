@@ -162,6 +162,22 @@ export interface UpdateVariationsBody {
   output: GenerationOutput;
 }
 
+export type RefineGenerationBodyComponent =
+  (typeof RefineGenerationBodyComponent)[keyof typeof RefineGenerationBodyComponent];
+
+export const RefineGenerationBodyComponent = {
+  hook: "hook",
+  script: "script",
+  adcopy: "adcopy",
+} as const;
+
+export interface RefineGenerationBody {
+  component: RefineGenerationBodyComponent;
+  /** @minimum 0 */
+  index: number;
+  instruction: string;
+}
+
 export interface Generation {
   id: number;
   userId: number;
@@ -322,6 +338,9 @@ export interface Settings {
   maxTokens: number;
   marketplaceUrl: string;
   styleGuide: string;
+  styleGuideHook: string;
+  styleGuideScript: string;
+  styleGuideAdcopy: string;
   voiceRules: string;
   frameworkHook: string;
   frameworkScript: string;

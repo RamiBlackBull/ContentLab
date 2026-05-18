@@ -260,6 +260,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/Generation"
 
+  /generations/{id}/refine:
+    post:
+      operationId: refineGenerationVariation
+      tags: [generations]
+      summary: Regenerate a single variation with a user refinement instruction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefineGenerationBody"
+      responses:
+        "200":
+          description: Updated generation with the refined variation in place
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Generation"
+        "402":
+          description: Quota exhausted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotaError"
+
   /generations/quota:
     get:
       operationId: getQuota
@@ -952,6 +983,19 @@ components:
           $ref: "#/components/schemas/GenerationOutput"
       required: [output]
 
+    RefineGenerationBody:
+      type: object
+      properties:
+        component:
+          type: string
+          enum: [hook, script, adcopy]
+        index:
+          type: integer
+          minimum: 0
+        instruction:
+          type: string
+      required: [component, index, instruction]
+
     Generation:
       type: object
       properties:
@@ -1187,6 +1231,9 @@ components:
         maxTokens: { type: integer }
         marketplaceUrl: { type: string }
         styleGuide: { type: string }
+        styleGuideHook: { type: string }
+        styleGuideScript: { type: string }
+        styleGuideAdcopy: { type: string }
         voiceRules: { type: string }
         frameworkHook: { type: string }
         frameworkScript: { type: string }
@@ -1203,6 +1250,9 @@ components:
           maxTokens,
           marketplaceUrl,
           styleGuide,
+          styleGuideHook,
+          styleGuideScript,
+          styleGuideAdcopy,
           voiceRules,
           frameworkHook,
           frameworkScript,

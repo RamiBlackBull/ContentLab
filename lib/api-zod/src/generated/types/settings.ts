@@ -17,6 +17,9 @@ export interface Settings {
   maxTokens: number;
   marketplaceUrl: string;
   styleGuide: string;
+  styleGuideHook: string;
+  styleGuideScript: string;
+  styleGuideAdcopy: string;
   voiceRules: string;
   frameworkHook: string;
   frameworkScript: string;

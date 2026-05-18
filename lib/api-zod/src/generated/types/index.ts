@@ -43,6 +43,8 @@ export * from "./quotaError";
 export * from "./quotaErrorReason";
 export * from "./quotaStatus";
 export * from "./quotaStatusBlockReason";
+export * from "./refineGenerationBody";
+export * from "./refineGenerationBodyComponent";
 export * from "./reindexResponse";
 export * from "./resetPasswordBody";
 export * from "./settings";

@@ -245,6 +245,44 @@ export const UpdateGenerationVariationsResponse = zod.object({
 });
 
 /**
+ * @summary Regenerate a single variation with a user refinement instruction
+ */
+export const RefineGenerationVariationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const refineGenerationVariationBodyIndexMin = 0;
+
+export const RefineGenerationVariationBody = zod.object({
+  component: zod.enum(["hook", "script", "adcopy"]),
+  index: zod.number().min(refineGenerationVariationBodyIndexMin),
+  instruction: zod.string(),
+});
+
+export const RefineGenerationVariationResponse = zod.object({
+  id: zod.number(),
+  userId: zod.number(),
+  mode: zod.string(),
+  variations: zod.number(),
+  inputs: zod.object({
+    topic: zod.string(),
+    audience: zod.string().nullish(),
+    platform: zod.string().nullish(),
+    tone: zod.string().nullish(),
+    length: zod.string().nullish(),
+    cta: zod.string().nullish(),
+    transcript: zod.string().nullish(),
+    extras: zod.record(zod.string(), zod.string()).optional(),
+  }),
+  output: zod.object({
+    hooks: zod.array(zod.string()).optional(),
+    scripts: zod.array(zod.string()).optional(),
+    adCopy: zod.array(zod.string()).optional(),
+  }),
+  createdAt: zod.coerce.date(),
+});
+
+/**
  * @summary Trial / quota status for current user
  */
 export const GetQuotaResponse = zod.object({
@@ -533,6 +571,9 @@ export const GetSettingsResponse = zod.object({
   maxTokens: zod.number(),
   marketplaceUrl: zod.string(),
   styleGuide: zod.string(),
+  styleGuideHook: zod.string(),
+  styleGuideScript: zod.string(),
+  styleGuideAdcopy: zod.string(),
   voiceRules: zod.string(),
   frameworkHook: zod.string(),
   frameworkScript: zod.string(),
@@ -553,6 +594,9 @@ export const UpdateSettingsBody = zod.object({
   maxTokens: zod.number(),
   marketplaceUrl: zod.string(),
   styleGuide: zod.string(),
+  styleGuideHook: zod.string(),
+  styleGuideScript: zod.string(),
+  styleGuideAdcopy: zod.string(),
   voiceRules: zod.string(),
   frameworkHook: zod.string(),
   frameworkScript: zod.string(),
@@ -570,6 +614,9 @@ export const UpdateSettingsResponse = zod.object({
   maxTokens: zod.number(),
   marketplaceUrl: zod.string(),
   styleGuide: zod.string(),
+  styleGuideHook: zod.string(),
+  styleGuideScript: zod.string(),
+  styleGuideAdcopy: zod.string(),
   voiceRules: zod.string(),
   frameworkHook: zod.string(),
   frameworkScript: zod.string(),

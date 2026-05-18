@@ -841,12 +841,24 @@ function SettingsTab() {
         <div className="space-y-4 rounded-md border p-4">
           <div className="text-sm font-semibold">Hot context (always prepended to every generation)</div>
           <div className="space-y-2">
-            <Label>Master style guide</Label>
+            <Label>Master style guide (applies to ALL components — keep this universal, e.g. brand voice, em dash rule)</Label>
             <Textarea rows={4} value={f.styleGuide} onChange={e => setForm({...f, styleGuide: e.target.value})} />
           </div>
           <div className="space-y-2">
-            <Label>Voice rules</Label>
+            <Label>Voice rules (applies to ALL components)</Label>
             <Textarea rows={3} value={f.voiceRules} onChange={e => setForm({...f, voiceRules: e.target.value})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Style guide — Hooks only (no emojis, conversational opening lines)</Label>
+            <Textarea rows={3} value={f.styleGuideHook} onChange={e => setForm({...f, styleGuideHook: e.target.value})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Style guide — Scripts only (read-to-camera prose, no ad-style formatting)</Label>
+            <Textarea rows={3} value={f.styleGuideScript} onChange={e => setForm({...f, styleGuideScript: e.target.value})} />
+          </div>
+          <div className="space-y-2">
+            <Label>Style guide — Ad Copy only (emoji guidance, headline formatting)</Label>
+            <Textarea rows={4} value={f.styleGuideAdcopy} onChange={e => setForm({...f, styleGuideAdcopy: e.target.value})} />
           </div>
           <div className="space-y-2">
             <Label>Hook framework</Label>

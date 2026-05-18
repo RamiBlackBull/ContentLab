@@ -55,6 +55,15 @@ function frameworkForComponent(
   return s.frameworkAdcopy;
 }
 
+function componentStyleGuide(
+  c: "hook" | "script" | "adcopy",
+  s: Awaited<ReturnType<typeof getSettings>>,
+): string {
+  if (c === "hook") return s.styleGuideHook ?? "";
+  if (c === "script") return s.styleGuideScript ?? "";
+  return s.styleGuideAdcopy ?? "";
+}
+
 function hotContext(
   c: "hook" | "script" | "adcopy",
   s: Awaited<ReturnType<typeof getSettings>>,
@@ -63,6 +72,13 @@ function hotContext(
   if (s.styleGuide?.trim()) {
     lines.push("## BlackBull master style guide (always applies)");
     lines.push(s.styleGuide.trim());
+    lines.push("");
+  }
+  const cg = componentStyleGuide(c, s);
+  if (cg.trim()) {
+    const label = c === "hook" ? "hooks" : c === "script" ? "scripts" : "ad copy";
+    lines.push(`## Style guide for ${label} (only applies to this component)`);
+    lines.push(cg.trim());
     lines.push("");
   }
   if (s.voiceRules?.trim()) {
@@ -169,6 +185,65 @@ export interface GenerationDebug {
 export interface GenerationResult {
   output: GenerationOutput;
   debug: GenerationDebug;
+}
+
+export async function refineOne(
+  component: "hook" | "script" | "adcopy",
+  inputs: GenerationInputs,
+  originalText: string,
+  instruction: string,
+): Promise<string> {
+  const settings = await getSettings();
+  const queryParts = [
+    inputs.topic,
+    inputs.audience,
+    inputs.platform,
+    inputs.tone,
+    inputs.cta,
+  ].filter((s): s is string => typeof s === "string" && s.length > 0);
+  const taxonomyTags: string[] = [];
+  if (inputs.platform) taxonomyTags.push(inputs.platform);
+  if (inputs.length) taxonomyTags.push(inputs.length);
+  if (inputs.audience) taxonomyTags.push(inputs.audience);
+  if (inputs.extras) {
+    for (const v of Object.values(inputs.extras)) {
+      if (typeof v === "string" && v) taxonomyTags.push(v);
+    }
+  }
+  const kb = await getKbContextForComponent({
+    component,
+    query: queryParts.join(" "),
+    taxonomyTags,
+    semanticK: 5,
+    hookBankPerTag: 2,
+  });
+  const sys = await getActivePrompt(component);
+  const hot = hotContext(component, settings);
+  const baseUser = userPromptForComponent(component, inputs, 1, kb.text, hot);
+  const key = component === "hook" ? "hooks" : component === "script" ? "scripts" : "adCopy";
+  const refineBlock = [
+    "",
+    "## REFINEMENT TASK",
+    "You previously produced this draft for the brief above:",
+    "---",
+    originalText,
+    "---",
+    "The user wants you to revise it with this instruction:",
+    `> ${instruction.trim()}`,
+    "",
+    `Return exactly ONE revised ${component}. Reply with JSON ONLY: {"${key}":["..."]}`,
+  ].join("\n");
+  const user = `${baseUser}\n${refineBlock}`;
+  const model = modelForComponent(component, settings);
+  const temperature = tempForComponent(component, settings);
+  const text = await callOnce(sys, user, model, temperature, settings.maxTokens);
+  const parsed = extractJson(text) as Record<string, unknown>;
+  const arr = Array.isArray(parsed[key]) ? (parsed[key] as unknown[]) : [];
+  const out = arr[0];
+  if (typeof out !== "string" || !out.trim()) {
+    throw new Error("Model did not return a refined variation");
+  }
+  return out;
 }
 
 export async function generate(

@@ -6,6 +6,8 @@ import {
   useGetMe,
   useCreateGeneration,
   useUpdateGenerationVariations,
+  useRefineGenerationVariation,
+  RefineGenerationBodyComponent,
   useGetPublicFormSchemas,
   ApiError,
   getListGenerationsQueryKey,
@@ -70,6 +72,7 @@ export default function Generate() {
   const { data: schemas } = useGetPublicFormSchemas();
   const createGeneration = useCreateGeneration();
   const updateGeneration = useUpdateGenerationVariations();
+  const refineVariation = useRefineGenerationVariation();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -219,6 +222,57 @@ export default function Generate() {
   const handleCopy = (text: string, label: string, idx: number) => {
     navigator.clipboard.writeText(text);
     toast({ title: "Copied", description: `${label} #${idx + 1} copied` });
+  };
+
+  const handleRefine = (
+    type: keyof GenerationOutput,
+    idx: number,
+    instruction: string,
+  ): Promise<void> => {
+    return new Promise((resolve) => {
+      if (!generationId) {
+        toast({ variant: "destructive", title: "Nothing to refine yet" });
+        resolve();
+        return;
+      }
+      const component =
+        type === "hooks"
+          ? RefineGenerationBodyComponent.hook
+          : type === "scripts"
+            ? RefineGenerationBodyComponent.script
+            : RefineGenerationBodyComponent.adcopy;
+      refineVariation.mutate(
+        { id: generationId, data: { component, index: idx, instruction } },
+        {
+          onSuccess: (row) => {
+            setGeneratedOutput(row.output);
+            queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
+            queryClient.invalidateQueries({ queryKey: getGetGenerationQueryKey(generationId) });
+            toast({ title: "Variation refined" });
+            resolve();
+          },
+          onError: (err) => {
+            if (err instanceof ApiError && err.status === 402) {
+              const data = err.data as QuotaError | undefined;
+              setUpgradeReason(
+                data?.reason === "trial_expired"
+                  ? "Your trial has expired."
+                  : "You have reached your daily generation limit.",
+              );
+              setUpgradeOpen(true);
+            } else {
+              toast({
+                variant: "destructive",
+                title: "Refine failed",
+                description:
+                  (err instanceof Error ? err.message : null) || "An error occurred.",
+              });
+            }
+            resolve();
+          },
+        },
+      );
+    });
   };
 
   const handleSaveEdit = (type: keyof GenerationOutput, idx: number, newText: string) => {
@@ -613,6 +667,7 @@ export default function Generate() {
                         text={text}
                         onCopy={() => handleCopy(text, singular, current)}
                         onSave={(newText) => handleSaveEdit(t.key, current, newText)}
+                        onRefine={(instruction) => handleRefine(t.key, current, instruction)}
                       />
                     </div>
                   );
@@ -864,15 +919,19 @@ function VariationCard({
   text,
   onCopy,
   onSave,
+  onRefine,
 }: {
   type: string;
   idx: number;
   text: string;
   onCopy: () => void;
   onSave: (text: string) => void;
+  onRefine: (instruction: string) => Promise<void>;
 }) {
   const [value, setValue] = useState(text);
   const [isEditing, setIsEditing] = useState(false);
+  const [refineText, setRefineText] = useState("");
+  const [refining, setRefining] = useState(false);
   useEffect(() => {
     setValue(text);
   }, [text]);
@@ -880,6 +939,18 @@ function VariationCard({
   const handleSave = () => {
     onSave(value);
     setIsEditing(false);
+  };
+
+  const handleRefineClick = async () => {
+    const instruction = refineText.trim();
+    if (!instruction || refining) return;
+    setRefining(true);
+    try {
+      await onRefine(instruction);
+      setRefineText("");
+    } finally {
+      setRefining(false);
+    }
   };
 
   return (
@@ -926,8 +997,55 @@ function VariationCard({
           style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }}
         />
       ) : (
-        <div className="whitespace-pre-wrap text-sm leading-relaxed">{text}</div>
+        <div className="whitespace-pre-wrap text-sm leading-relaxed" style={{ opacity: refining ? 0.5 : 1 }}>
+          {text}
+        </div>
       )}
+
+      <div
+        className="mt-4 pt-3 border-t flex items-stretch gap-2"
+        style={{ borderColor: "var(--border)" }}
+      >
+        <input
+          type="text"
+          value={refineText}
+          onChange={(e) => setRefineText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void handleRefineClick();
+            }
+          }}
+          placeholder="Refine this one (e.g. make it punchier, drop the question)"
+          disabled={refining}
+          data-testid={`input-refine-${type}-${idx}`}
+          className="flex-1 min-w-0 rounded-md border px-3 py-2 text-sm focus:outline-none"
+          style={{
+            background: "var(--field-background)",
+            color: "var(--foreground)",
+            borderColor: "var(--border)",
+          }}
+        />
+        <Button
+          variant="primary"
+          size="sm"
+          onPress={() => void handleRefineClick()}
+          isDisabled={refining || !refineText.trim()}
+          data-testid={`button-refine-${type}-${idx}`}
+        >
+          {refining ? (
+            <>
+              <Spinner size="sm" className="mr-1.5" />
+              Refining
+            </>
+          ) : (
+            <>
+              <RotateCw className="h-3.5 w-3.5 mr-1.5" />
+              Refine
+            </>
+          )}
+        </Button>
+      </div>
     </div>
   );
 }

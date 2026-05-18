@@ -12,7 +12,13 @@ export const DEFAULT_SETTINGS = {
   maxTokens: 8192,
   marketplaceUrl: "https://marketplace.blackbull.example/upgrade",
   styleGuide:
-    "Write in the BlackBull voice: confident, direct, conversion-driven. Short sentences. No hedging. No emojis unless the brief requests them. Prefer concrete nouns and active verbs. Never use the words 'unleash', 'leverage', or 'synergy'.",
+    "Write in the BlackBull voice: confident, direct, conversion-driven. Short sentences. No hedging. Prefer concrete nouns and active verbs. Never use em dashes (use commas, parentheses, or hyphens instead). Never use the words 'unleash', 'leverage', or 'synergy'.",
+  styleGuideHook:
+    "Hooks are spoken or read in the first 1.5 seconds of a short video. No emojis. No headline formatting. Sound like a person talking, not a caption. One idea per hook.",
+  styleGuideScript:
+    "Scripts are read to camera. Write the words a creator will say out loud, beat by beat. No headline emojis, no bullet markers, no ad-style formatting. Plain prose paragraphs or short dialogue beats. Cue lines like [hook], [beat 1], [CTA] are fine; emojis at the start of lines are not.",
+  styleGuideAdcopy:
+    "Ad copy is read on a feed beside an image or video. Use emojis strategically (unless the brief says no emojis): siren or red-stop at the top of the headline to grab attention, green ticks for positive bullets, red Xs for negative bullets. Keep emojis limited and clean. Use line breaks between sections for scannability.",
   voiceRules:
     "Speak to one person, not a crowd. Use second person. Mirror the creator's transcript cadence when supplied. Cut filler. Pay off every promise made in the opening line.",
   frameworkHook:

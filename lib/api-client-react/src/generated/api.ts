@@ -36,6 +36,7 @@ import type {
   Prompt,
   QuotaError,
   QuotaStatus,
+  RefineGenerationBody,
   ReindexResponse,
   ResetPasswordBody,
   Settings,
@@ -1024,6 +1025,94 @@ export const useUpdateGenerationVariations = <
   TContext
 > => {
   return useMutation(getUpdateGenerationVariationsMutationOptions(options));
+};
+
+/**
+ * @summary Regenerate a single variation with a user refinement instruction
+ */
+export const getRefineGenerationVariationUrl = (id: number) => {
+  return `/api/generations/${id}/refine`;
+};
+
+export const refineGenerationVariation = async (
+  id: number,
+  refineGenerationBody: RefineGenerationBody,
+  options?: RequestInit,
+): Promise<Generation> => {
+  return customFetch<Generation>(getRefineGenerationVariationUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(refineGenerationBody),
+  });
+};
+
+export const getRefineGenerationVariationMutationOptions = <
+  TError = ErrorType<QuotaError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refineGenerationVariation>>,
+    TError,
+    { id: number; data: BodyType<RefineGenerationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof refineGenerationVariation>>,
+  TError,
+  { id: number; data: BodyType<RefineGenerationBody> },
+  TContext
+> => {
+  const mutationKey = ["refineGenerationVariation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof refineGenerationVariation>>,
+    { id: number; data: BodyType<RefineGenerationBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return refineGenerationVariation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RefineGenerationVariationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof refineGenerationVariation>>
+>;
+export type RefineGenerationVariationMutationBody =
+  BodyType<RefineGenerationBody>;
+export type RefineGenerationVariationMutationError = ErrorType<QuotaError>;
+
+/**
+ * @summary Regenerate a single variation with a user refinement instruction
+ */
+export const useRefineGenerationVariation = <
+  TError = ErrorType<QuotaError>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refineGenerationVariation>>,
+    TError,
+    { id: number; data: BodyType<RefineGenerationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof refineGenerationVariation>>,
+  TError,
+  { id: number; data: BodyType<RefineGenerationBody> },
+  TContext
+> => {
+  return useMutation(getRefineGenerationVariationMutationOptions(options));
 };
 
 /**

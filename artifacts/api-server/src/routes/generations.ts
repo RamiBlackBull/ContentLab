@@ -7,10 +7,12 @@ import {
   GetGenerationParams,
   DeleteGenerationParams,
   UpdateGenerationVariationsParams,
+  RefineGenerationVariationParams,
+  RefineGenerationVariationBody,
 } from "@workspace/api-zod";
 import { requireUser } from "../lib/auth";
 import { computeQuota } from "../lib/quota";
-import { generate } from "../lib/generate";
+import { generate, refineOne, type GenerationInputs, type GenerationOutput } from "../lib/generate";
 import { getSettings } from "../lib/settings";
 
 const router: IRouter = Router();
@@ -116,6 +118,97 @@ router.delete("/generations/:id", async (req, res): Promise<void> => {
     return;
   }
   res.sendStatus(204);
+});
+
+router.post("/generations/:id/refine", async (req, res): Promise<void> => {
+  const params = RefineGenerationVariationParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const body = RefineGenerationVariationBody.safeParse(req.body);
+  if (!body.success) {
+    res.status(400).json({ error: body.error.message });
+    return;
+  }
+  const instruction = body.data.instruction.trim();
+  if (!instruction) {
+    res.status(400).json({ error: "Instruction is required" });
+    return;
+  }
+  const quota = await computeQuota(req.user!);
+  if (!quota.canGenerate) {
+    const settings = await getSettings();
+    res.status(402).json({
+      error:
+        quota.blockReason === "trial_expired"
+          ? "Trial expired"
+          : "Daily generation limit reached",
+      reason: quota.blockReason ?? "no_subscription",
+      upgradeUrl: settings.marketplaceUrl,
+    });
+    return;
+  }
+  const [row] = await db
+    .select()
+    .from(generationsTable)
+    .where(
+      and(
+        eq(generationsTable.id, params.data.id),
+        eq(generationsTable.userId, req.user!.id),
+      ),
+    );
+  if (!row) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const component = body.data.component;
+  const key = component === "hook" ? "hooks" : component === "script" ? "scripts" : "adCopy";
+  const currentOutput = (row.output as GenerationOutput) ?? {};
+  const arr = Array.isArray(currentOutput[key]) ? [...(currentOutput[key] as string[])] : [];
+  const idx = body.data.index;
+  if (idx < 0 || idx >= arr.length) {
+    res.status(400).json({ error: "Variation index out of range" });
+    return;
+  }
+  const originalText = arr[idx] ?? "";
+  let refined: string;
+  try {
+    refined = await refineOne(
+      component,
+      (row.inputs as GenerationInputs) ?? { topic: "" },
+      originalText,
+      instruction,
+    );
+  } catch (err) {
+    req.log.error({ err }, "refinement failed");
+    res.status(500).json({ error: "Refinement failed. Please try again." });
+    return;
+  }
+  arr[idx] = refined;
+  const newOutput: GenerationOutput = { ...currentOutput, [key]: arr };
+  // Update the row and insert the quota stub atomically so they cannot diverge.
+  const updated = await db.transaction(async (tx) => {
+    const [u] = await tx
+      .update(generationsTable)
+      .set({ output: newOutput })
+      .where(
+        and(
+          eq(generationsTable.id, params.data.id),
+          eq(generationsTable.userId, req.user!.id),
+        ),
+      )
+      .returning();
+    await tx.insert(generationsTable).values({
+      userId: req.user!.id,
+      mode: `refine_${component}`,
+      variations: 1,
+      inputs: { topic: `refine #${row.id}` },
+      output: { [key]: [refined] } as GenerationOutput,
+    });
+    return u;
+  });
+  res.json(updated);
 });
 
 router.patch("/generations/:id/variations", async (req, res): Promise<void> => {
