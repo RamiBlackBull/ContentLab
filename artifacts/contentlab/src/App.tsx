@@ -17,8 +17,6 @@ import Account from "@/pages/app/account";
 
 import AdminIndex from "@/pages/admin/index";
 
-import Spike from "@/pages/spike";
-
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
@@ -29,7 +27,6 @@ function AppRouter() {
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
       <Route path="/admin/login" component={AdminLogin} />
-      <Route path="/spike" component={Spike} />
 
       <Route path="/app*">
         <RequireUser>
