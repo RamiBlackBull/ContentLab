@@ -9,7 +9,7 @@
    or oklch(...)) so consumers and the @theme inline mapping just use
    var(--X) without wrapping. This lets Hero UI components (which
    override these vars with OKLCH values inside scoped themes like
-   .spike-theme) coexist with shadcn components without producing
+   .bb-theme) coexist with shadcn components without producing
    invalid hsl(oklch(...)) at runtime. */
 @theme inline {
   --color-background: var(--background);
@@ -189,12 +189,12 @@
 
 /* ------------------------------------------------------------------
    Hero UI v3 spike scope (BlackBull theme)
-   Scoped to .spike-theme so the rest of the app (shadcn) is untouched.
+   Scoped to .bb-theme so the rest of the app (shadcn) is untouched.
    We override both the raw Hero UI tokens (--accent, etc.) AND the
    Tailwind --color-* tokens, because the shadcn @theme inline block
    wraps colors in hsl() which breaks when given OKLCH values.
    ------------------------------------------------------------------ */
-.spike-theme {
+.bb-theme {
   /* Base palette */
   --background: oklch(0.9702 0 0);
   --foreground: oklch(0.2103 0.0059 285.89);
@@ -276,7 +276,7 @@
   min-height: 100vh;
 }
 
-.spike-theme.dark {
+.bb-theme.dark {
   color-scheme: dark;
   --background: oklch(12% 0.005 285.823);
   --foreground: oklch(0.9911 0 0);

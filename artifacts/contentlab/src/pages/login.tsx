@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "wouter";
 import { useLogin, useSsoMarketplace } from "@workspace/api-client-react";
 import { getToken, setToken } from "@/lib/auth";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import {
+  Button,
+  Input,
+  Card,
+  CardHeader,
+  CardContent,
+  CardTitle,
+  CardDescription,
+  Spinner,
+} from "@heroui/react";
+import { Sparkles } from "lucide-react";
 
 export default function Login() {
   const [, setLocation] = useLocation();
@@ -30,7 +36,7 @@ export default function Login() {
         setLocation("/app");
       },
       onError: () => {
-        // No marketplace session - fall through to manual login.
+        // No marketplace session, fall through to manual login.
       },
     });
   }, [isAuthed, setLocation, sso]);
@@ -60,39 +66,52 @@ export default function Login() {
     );
   };
 
+  const dark =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("dark") === "1";
+
   return (
-    <div className="min-h-screen bg-cream flex flex-col justify-center px-6 py-12">
-      <div className="mx-auto w-full max-w-md">
-        <div className="text-center mb-6">
-          <h1 className="font-serif text-3xl font-bold text-ink">
-            Welcome back
-          </h1>
-          <p className="text-sm text-ink/60 mt-1">
-            Sign in to continue creating.
-          </p>
+    <div
+      className={`bb-theme ${dark ? "dark" : ""} min-h-screen flex flex-col justify-center`}
+      style={{ background: "var(--background)" }}
+    >
+      <div className="mx-auto w-full max-w-md px-4 py-12">
+        <div className="flex items-center justify-center gap-2 mb-6">
+          <Sparkles className="h-5 w-5" />
+          <span className="font-semibold text-lg">ContentLab by BlackBull</span>
         </div>
         <Card>
           <CardHeader>
-            <CardTitle>Sign in</CardTitle>
+            <CardTitle>Welcome back</CardTitle>
+            <CardDescription>Sign in to continue creating.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <Label htmlFor="email">Email</Label>
+              <div className="space-y-1.5">
+                <label htmlFor="login-email" className="text-sm font-medium block">
+                  Email
+                </label>
                 <Input
-                  id="email"
+                  id="login-email"
                   type="email"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   data-testid="input-email"
                 />
               </div>
-              <div>
-                <Label htmlFor="password">Password</Label>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="login-password"
+                  className="text-sm font-medium block"
+                >
+                  Password
+                </label>
                 <Input
-                  id="password"
+                  id="login-password"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -101,22 +120,24 @@ export default function Login() {
               </div>
               <Button
                 type="submit"
+                variant="primary"
                 className="w-full"
-                disabled={login.isPending}
+                isDisabled={login.isPending}
                 data-testid="button-login"
               >
-                {login.isPending && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
+                {login.isPending && <Spinner className="mr-2 h-4 w-4" />}
                 Sign in
               </Button>
             </form>
-            <div className="mt-4 text-sm text-center text-ink/60">
+            <p
+              className="mt-4 text-sm text-center"
+              style={{ color: "var(--muted)" }}
+            >
               New here?{" "}
-              <Link href="/" className="text-ink underline">
+              <Link href="/start-trial" className="underline">
                 Start a trial
               </Link>
-            </div>
+            </p>
           </CardContent>
         </Card>
       </div>

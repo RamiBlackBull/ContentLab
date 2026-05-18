@@ -8,6 +8,7 @@ import { RequireAdmin } from "@/components/RequireAdmin";
 
 import Landing from "@/pages/landing";
 import Login from "@/pages/login";
+import StartTrial from "@/pages/start-trial";
 import AdminLogin from "@/pages/admin/login";
 
 import AppLayout from "@/pages/app/layout";
@@ -28,6 +29,7 @@ function AppRouter() {
     <Switch>
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
+      <Route path="/start-trial" component={StartTrial} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/spike" component={Spike} />
 
