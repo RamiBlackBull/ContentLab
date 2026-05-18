@@ -182,18 +182,22 @@
 }
 
 /* ------------------------------------------------------------------
-   Hero UI v3 spike scope — BlackBull theme
+   Hero UI v3 spike scope (BlackBull theme)
    Scoped to .spike-theme so the rest of the app (shadcn) is untouched.
+   We override both the raw Hero UI tokens (--accent, etc.) AND the
+   Tailwind --color-* tokens, because the shadcn @theme inline block
+   wraps colors in hsl() which breaks when given OKLCH values.
    ------------------------------------------------------------------ */
 .spike-theme {
-  /* Restore Hero UI's native tokens (overrides the shadcn :root values
-     for elements inside this wrapper only) */
+  /* Base palette */
   --background: oklch(0.9702 0 0);
   --foreground: oklch(0.2103 0.0059 285.89);
   --surface: oklch(100% 0 0);
   --surface-foreground: var(--foreground);
   --surface-secondary: oklch(0.9524 0.0013 286.37);
+  --surface-secondary-foreground: var(--foreground);
   --surface-tertiary: oklch(0.9373 0.0013 286.37);
+  --surface-tertiary-foreground: var(--foreground);
   --overlay: oklch(100% 0 0);
   --overlay-foreground: var(--foreground);
   --muted: oklch(0.5517 0.0138 285.94);
@@ -203,13 +207,16 @@
   --separator: oklch(92% 0.004 286.32);
   --field-background: oklch(100% 0 0);
   --field-foreground: var(--foreground);
+  --field-placeholder: var(--muted);
+  --field-border: transparent;
 
-  /* BlackBull brand accent — replaces Hero UI's default blue */
+  /* BlackBull brand accent (replaces Hero UI default blue) */
   --accent: oklch(0% 0 0);
   --accent-foreground: oklch(100% 0 0);
   --focus: var(--accent);
+  --link: var(--foreground);
 
-  /* Status colors — Hero UI defaults */
+  /* Status colors */
   --success: oklch(0.7329 0.1935 150.81);
   --success-foreground: oklch(0.2103 0.0059 285.89);
   --warning: oklch(0.7819 0.1585 72.33);
@@ -217,9 +224,129 @@
   --danger: oklch(0.6532 0.2328 25.74);
   --danger-foreground: oklch(0.9911 0 0);
 
+  /* Calculated hover / soft states (Hero UI normally derives these
+     on :root but the shadcn :root block strips them, so we re-derive
+     here from our scoped --accent / --default / etc.) */
+  --accent-hover: color-mix(in oklab, var(--accent) 90%, var(--accent-foreground) 10%);
+  --default-hover: color-mix(in oklab, var(--default) 96%, var(--default-foreground) 4%);
+  --danger-hover: color-mix(in oklab, var(--danger) 90%, var(--danger-foreground) 10%);
+  --success-hover: color-mix(in oklab, var(--success) 90%, var(--success-foreground) 10%);
+  --warning-hover: color-mix(in oklab, var(--warning) 90%, var(--warning-foreground) 10%);
+  --surface-hover: color-mix(in oklab, var(--surface) 92%, var(--surface-foreground) 8%);
+  --field-hover: color-mix(in oklab, var(--field-background) 90%, var(--field-foreground) 2%);
+  --field-focus: var(--field-background);
+  --field-border-hover: color-mix(in oklab, var(--border) 88%, var(--field-foreground) 10%);
+  --field-border-focus: color-mix(in oklab, var(--border) 74%, var(--field-foreground) 22%);
+
+  --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent);
+  --accent-soft-foreground: var(--accent);
+  --accent-soft-hover: color-mix(in oklab, var(--accent) 20%, transparent);
+  --danger-soft: color-mix(in oklab, var(--danger) 15%, transparent);
+  --danger-soft-foreground: var(--danger);
+  --danger-soft-hover: color-mix(in oklab, var(--danger) 20%, transparent);
+  --warning-soft: color-mix(in oklab, var(--warning) 15%, transparent);
+  --warning-soft-foreground: var(--warning);
+  --warning-soft-hover: color-mix(in oklab, var(--warning) 20%, transparent);
+  --success-soft: color-mix(in oklab, var(--success) 15%, transparent);
+  --success-soft-foreground: var(--success);
+  --success-soft-hover: color-mix(in oklab, var(--success) 20%, transparent);
+
+  --field-shadow:
+    0 2px 4px 0 rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.06),
+    0 0 1px 0 rgba(0, 0, 0, 0.06);
+  --surface-shadow:
+    0 2px 4px 0 rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.06),
+    0 0 1px 0 rgba(0, 0, 0, 0.06);
+  --overlay-shadow:
+    0 2px 8px 0 rgba(0, 0, 0, 0.06), 0 -6px 12px 0 rgba(0, 0, 0, 0.03),
+    0 14px 28px 0 rgba(0, 0, 0, 0.08);
+
+  /* Override the Tailwind --color-* tokens directly so Hero UI
+     utilities like bg-accent-foreground, bg-accent-hover, bg-field
+     resolve to our raw OKLCH values instead of being wrapped in hsl()
+     by the shadcn @theme inline block. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-surface-hover: var(--surface-hover);
+  --color-overlay: var(--overlay);
+  --color-overlay-foreground: var(--overlay-foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-separator: var(--separator);
+  --color-focus: var(--focus);
+  --color-link: var(--link);
+  --color-default: var(--default);
+  --color-default-foreground: var(--default-foreground);
+  --color-default-hover: var(--default-hover);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-foreground: var(--accent-soft-foreground);
+  --color-accent-soft-hover: var(--accent-soft-hover);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-hover: var(--success-hover);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
+  --color-success-soft-hover: var(--success-soft-hover);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-hover: var(--warning-hover);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-warning-soft-hover: var(--warning-soft-hover);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-soft-foreground: var(--danger-soft-foreground);
+  --color-danger-soft-hover: var(--danger-soft-hover);
+  --color-field: var(--field-background);
+  --color-field-foreground: var(--field-foreground);
+  --color-field-hover: var(--field-hover);
+  --color-field-focus: var(--field-focus);
+  --color-field-placeholder: var(--field-placeholder);
+  --color-field-border: var(--field-border);
+  --color-field-border-hover: var(--field-border-hover);
+  --color-field-border-focus: var(--field-border-focus);
+  --shadow-field: var(--field-shadow);
+  --shadow-surface: var(--surface-shadow);
+  --shadow-overlay: var(--overlay-shadow);
+
   background-color: var(--background);
   color: var(--foreground);
   min-height: 100vh;
+}
+
+/* ------------------------------------------------------------------
+   Targeted overrides for Hero UI utilities that use bg-accent-foreground
+   etc. Those compile through the shadcn @theme inline block as
+   hsl(var(--accent-foreground)), which is invalid when our scoped
+   vars are OKLCH. Apply the raw var directly here.
+   ------------------------------------------------------------------ */
+.spike-theme .switch[aria-checked="true"] .switch__thumb,
+.spike-theme .switch[data-selected="true"] .switch__thumb {
+  background-color: var(--accent-foreground);
+  color: var(--accent);
+}
+
+.spike-theme .switch__thumb {
+  background-color: var(--surface);
+}
+
+.spike-theme .checkbox[aria-checked="true"] .checkbox__control,
+.spike-theme .checkbox[data-selected="true"] .checkbox__control,
+.spike-theme .checkbox[data-indeterminate="true"] .checkbox__control {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.spike-theme .checkbox__indicator,
+.spike-theme .checkbox__indicator * {
+  color: var(--accent-foreground);
 }
 
 .spike-theme.dark {
@@ -240,8 +367,14 @@
   --field-background: oklch(0.2103 0.0059 285.89);
   --field-foreground: var(--foreground);
 
-  /* In dark mode, invert accent to white-on-black for primary buttons */
+  /* Invert accent for dark mode so primary buttons stand out */
   --accent: oklch(0.9911 0 0);
   --accent-foreground: oklch(0% 0 0);
   --focus: var(--accent);
+
+  --field-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --surface-shadow:
+    0 2px 4px 0 rgba(0, 0, 0, 0.3), 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --overlay-shadow:
+    0 2px 8px 0 rgba(0, 0, 0, 0.4), 0 14px 28px 0 rgba(0, 0, 0, 0.5);
 }

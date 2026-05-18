@@ -459,7 +459,7 @@ function KbContextPanel({ debug }: { debug: GenerationDebug }) {
         className="flex w-full items-center justify-between rounded-md border border-zinc-200 bg-white px-4 py-3 text-left"
       >
         <span className="text-sm font-semibold">
-          Knowledge base context — {debug.components.length} component{debug.components.length === 1 ? "" : "s"}
+          Knowledge base context - {debug.components.length} component{debug.components.length === 1 ? "" : "s"}
         </span>
         {open ? <ArrowUp className="h-4 w-4 text-zinc-500" /> : <ArrowDown className="h-4 w-4 text-zinc-500" />}
       </button>
@@ -488,7 +488,7 @@ function ComponentKbCard({ c }: { c: GenerationDebug["components"][number] }) {
           )}
           {kb.includedEntries.length === 0 && kb.semantic.length === 0 && (
             <Badge className="text-[10px] bg-amber-100 text-amber-800 hover:bg-amber-100 border border-amber-200">
-              KB not used — no entries of matching type exist
+              KB not used - no entries of matching type exist
             </Badge>
           )}
         </div>
@@ -603,7 +603,7 @@ function ComponentKbCard({ c }: { c: GenerationDebug["components"][number] }) {
                 <pre className="px-2 py-2 text-[11px] whitespace-pre-wrap break-words max-h-64 overflow-auto">{c.systemPrompt}</pre>
               </details>
               <details className="rounded border border-zinc-200" open>
-                <summary className="cursor-pointer px-2 py-1 text-xs text-zinc-600 bg-zinc-50">User prompt ({c.userPrompt.length.toLocaleString()} chars) — includes injected KB</summary>
+                <summary className="cursor-pointer px-2 py-1 text-xs text-zinc-600 bg-zinc-50">User prompt ({c.userPrompt.length.toLocaleString()} chars) - includes injected KB</summary>
                 <pre className="px-2 py-2 text-[11px] whitespace-pre-wrap break-words max-h-80 overflow-auto">{c.userPrompt}</pre>
               </details>
             </div>
@@ -1496,7 +1496,7 @@ function KbUploadDialog({ onUploaded }: { onUploaded: () => void }) {
         </DialogHeader>
         <div className="space-y-4 mt-4">
           <div className="space-y-2">
-            <Label>Files (.txt, .md, .pdf, .docx — up to 25 files, 20 MB each)</Label>
+            <Label>Files (.txt, .md, .pdf, .docx - up to 25 files, 20 MB each)</Label>
             <Input
               type="file"
               accept=".txt,.md,.pdf,.docx"

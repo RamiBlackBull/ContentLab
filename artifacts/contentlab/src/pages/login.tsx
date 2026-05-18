@@ -30,7 +30,7 @@ export default function Login() {
         setLocation("/app");
       },
       onError: () => {
-        // No marketplace session — fall through to manual login.
+        // No marketplace session - fall through to manual login.
       },
     });
   }, [isAuthed, setLocation, sso]);

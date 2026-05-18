@@ -193,7 +193,7 @@ export default function Landing() {
                 </blockquote>
                 <figcaption className="text-sm text-ink/60">
                   <span className="font-semibold text-ink">{t.author}</span>
-                  {t.role && <span> — {t.role}</span>}
+                  {t.role && <span> - {t.role}</span>}
                 </figcaption>
               </figure>
             ))}

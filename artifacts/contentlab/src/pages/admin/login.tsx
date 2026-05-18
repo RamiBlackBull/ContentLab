@@ -30,7 +30,7 @@ export default function AdminLogin() {
         setLocation("/admin");
       },
       onError: () => {
-        // No marketplace admin session — fall through to manual login.
+        // No marketplace admin session - fall through to manual login.
       },
     });
   }, [isAuthed, setLocation, sso]);

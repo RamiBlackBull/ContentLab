@@ -53,4 +53,5 @@ Once one admin exists, the bootstrap is a no-op. Use the admin console to add/re
 
 ## User preferences
 
-_None recorded yet._
+- **No em dashes**: never use em dashes (—) in any code, copy, comments, commit messages, or UI text anywhere in the app. Use commas, parentheses, regular hyphens (-), or rewrite the sentence instead.
+- **Vocabulary**: "frontend" refers to the customer-facing surfaces (landing + `/app`); "backend" refers to the admin console (`/admin`).

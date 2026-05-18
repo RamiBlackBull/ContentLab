@@ -38,7 +38,10 @@ import {
 
 export default function Spike() {
   const [progress, setProgress] = useState(60);
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("dark") === "1";
+  });
 
   return (
     <div className={`spike-theme ${dark ? "dark" : ""}`}>
@@ -50,7 +53,7 @@ export default function Spike() {
                 ContentLab by BlackBull
               </h1>
               <p className="text-sm" style={{ color: "var(--muted)" }}>
-                Hero UI v3 spike — BlackBull theme preview. This page is built
+                Hero UI v3 spike, BlackBull theme preview. This page is built
                 with Hero UI v3 components only.
               </p>
             </div>
@@ -68,7 +71,7 @@ export default function Spike() {
             <CardHeader>
               <CardTitle>Buttons</CardTitle>
               <CardDescription>
-                Seven Hero UI v3 button variants — Primary uses BlackBull black
+                Seven Hero UI v3 button variants, Primary uses BlackBull black
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
@@ -100,7 +103,7 @@ export default function Spike() {
               <Input placeholder="you@example.com" />
               <Input placeholder="••••••••" type="password" />
               <TextArea
-                placeholder="Tell us about your business…"
+                placeholder="Tell us about your business..."
                 className="md:col-span-2"
               />
               <div className="flex flex-col gap-3 md:col-span-2">
