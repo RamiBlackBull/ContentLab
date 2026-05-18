@@ -109,7 +109,7 @@ export const DEFAULT_FORM_SCHEMAS: FormSchemasValue = {
         { label: "Other", value: "other" },
       ],
     },
-    { id: "goal", label: "Primary goal of this piece", type: "text", placeholder: "e.g. drive sign-ups", required: false, order: 2 },
+    { id: "goal", label: "Primary goal of this piece", type: "textarea", placeholder: "e.g. drive sign-ups for our new beta program", required: false, order: 2 },
   ],
 };
 

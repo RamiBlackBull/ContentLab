@@ -25,7 +25,6 @@ import {
   Disclosure,
   Modal,
   Spinner,
-  Tabs,
 } from "@heroui/react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -274,11 +273,28 @@ export default function Generate() {
   }, [generatedOutput]);
 
   const [activeTab, setActiveTab] = useState<string>("hooks");
+  const [variationIdx, setVariationIdx] = useState<Record<string, number>>({});
   useEffect(() => {
     if (tabs.length && !tabs.find((t) => t.key === activeTab)) {
       setActiveTab(tabs[0].key);
     }
   }, [tabs, activeTab]);
+  useEffect(() => {
+    // Clamp the per-tab selected variation index if items shrank.
+    setVariationIdx((prev) => {
+      const next: Record<string, number> = { ...prev };
+      let changed = false;
+      for (const t of tabs) {
+        const key = String(t.key);
+        const cur = next[key] ?? 0;
+        if (cur > t.items.length - 1) {
+          next[key] = Math.max(0, t.items.length - 1);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [tabs]);
 
   const isPending = createGeneration.isPending;
   const platform = watch("platform") || "TikTok";
@@ -473,74 +489,136 @@ export default function Generate() {
           {!generatedOutput && !isPending && <EmptyResults mode={mode} />}
           {!generatedOutput && isPending && <LoadingResults />}
           {generatedOutput && (
-            <Card className="overflow-hidden h-full flex flex-col">
+            <Card className="overflow-hidden h-full flex flex-col rounded-2xl">
               <div
                 className="flex items-center justify-between gap-2 border-b px-4 py-3"
-                style={{ borderColor: "var(--border)", background: "var(--surface-secondary)" }}
+                style={{ borderColor: "var(--border)", background: "var(--foreground)", color: "var(--background)" }}
               >
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4" style={{ color: "var(--accent)" }} />
+                  <Sparkles className="h-4 w-4" />
                   <span className="text-sm font-semibold">Your results</span>
                 </div>
                 <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onPress={handleMoreVariations}
-                    isDisabled={isPending || !canGenerate || !lastInputsRef.current || isOutputAtCap(generatedOutput)}
+                  <button
+                    type="button"
+                    onClick={handleMoreVariations}
+                    disabled={isPending || !canGenerate || !lastInputsRef.current || isOutputAtCap(generatedOutput)}
                     data-testid="button-more-variations"
+                    className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{ background: "var(--background)", color: "var(--foreground)" }}
                   >
                     <Plus className="mr-1.5 h-3.5 w-3.5" />
                     More
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => handleSubmit(onSubmit)()}
-                    isDisabled={isPending || !canGenerate}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSubmit(onSubmit)()}
+                    disabled={isPending || !canGenerate}
                     data-testid="button-regenerate"
+                    className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{ background: "var(--background)", color: "var(--foreground)" }}
                   >
                     {isPending ? <Spinner className="mr-1.5 h-3.5 w-3.5" /> : <RotateCw className="mr-1.5 h-3.5 w-3.5" />}
                     Regenerate
-                  </Button>
+                  </button>
                 </div>
               </div>
 
-              <Tabs selectedKey={activeTab} onSelectionChange={(k) => setActiveTab(String(k))}>
-                <Tabs.List className="px-3 pt-2">
+              {/* Category segmented control (Hooks / Scripts / Ad Copy) */}
+              <div className="px-4 pt-4">
+                <div
+                  className="inline-flex items-center rounded-full p-1 max-w-full overflow-x-auto"
+                  style={{ background: "var(--default)" }}
+                  role="tablist"
+                >
                   {tabs.map((t) => {
                     const Icon = t.icon;
+                    const active = activeTab === String(t.key);
                     return (
-                      <Tabs.Tab key={t.key} id={t.key} data-testid={`tab-${t.key}`}>
-                        <span className="inline-flex items-center gap-2">
-                          <Icon className="h-4 w-4" />
-                          {t.label}
-                          <span
-                            className="rounded-full px-1.5 text-[10px] font-medium tabular-nums"
-                            style={{ background: "var(--default)", color: "var(--foreground)" }}
-                          >
-                            {t.items.length}
-                          </span>
+                      <button
+                        key={String(t.key)}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActiveTab(String(t.key))}
+                        data-testid={`tab-${String(t.key)}`}
+                        className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-all"
+                        style={{
+                          background: active ? "var(--foreground)" : "transparent",
+                          color: active ? "var(--background)" : "var(--muted)",
+                          boxShadow: active ? "0 1px 2px rgba(0,0,0,0.12)" : "none",
+                        }}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        {t.label}
+                        <span
+                          className="rounded-full px-1.5 text-[10px] font-semibold tabular-nums"
+                          style={{
+                            background: active ? "var(--background)" : "var(--surface)",
+                            color: active ? "var(--foreground)" : "var(--muted)",
+                          }}
+                        >
+                          {t.items.length}
                         </span>
-                      </Tabs.Tab>
+                      </button>
                     );
                   })}
-                </Tabs.List>
-                {tabs.map((t) => (
-                  <Tabs.Panel key={t.key} id={t.key} className="p-4 space-y-3">
-                    {t.items.map((text, idx) => (
+                </div>
+              </div>
+
+              {/* Variation numbering + single-variation view */}
+              {tabs
+                .filter((t) => String(t.key) === activeTab)
+                .map((t) => {
+                  const tabKey = String(t.key);
+                  const total = t.items.length;
+                  const current = Math.min(variationIdx[tabKey] ?? 0, Math.max(0, total - 1));
+                  const text = t.items[current] ?? "";
+                  const singular = t.label.endsWith("s") ? t.label.slice(0, -1) : t.label;
+                  return (
+                    <div key={tabKey} className="p-4 space-y-3">
+                      <div
+                        className="inline-flex items-center rounded-full p-1 max-w-full overflow-x-auto"
+                        style={{ background: "var(--default)" }}
+                        role="tablist"
+                        aria-label={`${t.label} variations`}
+                      >
+                        {t.items.map((_, idx) => {
+                          const active = idx === current;
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() =>
+                                setVariationIdx((prev) => ({ ...prev, [tabKey]: idx }))
+                              }
+                              data-testid={`variation-${tabKey}-${idx}`}
+                              className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-all"
+                              style={{
+                                background: active ? "var(--foreground)" : "transparent",
+                                color: active ? "var(--background)" : "var(--muted)",
+                                boxShadow: active ? "0 1px 2px rgba(0,0,0,0.12)" : "none",
+                              }}
+                            >
+                              {singular} {idx + 1}
+                            </button>
+                          );
+                        })}
+                      </div>
+
                       <VariationCard
-                        key={`${t.key}-${idx}`}
-                        type={String(t.key)}
-                        idx={idx}
+                        key={`${tabKey}-${current}`}
+                        type={tabKey}
+                        idx={current}
                         text={text}
-                        onCopy={() => handleCopy(text, t.label, idx)}
-                        onSave={(newText) => handleSaveEdit(t.key, idx, newText)}
+                        onCopy={() => handleCopy(text, singular, current)}
+                        onSave={(newText) => handleSaveEdit(t.key, current, newText)}
                       />
-                    ))}
-                  </Tabs.Panel>
-                ))}
-              </Tabs>
+                    </div>
+                  );
+                })}
             </Card>
           )}
         </div>
@@ -579,6 +657,45 @@ export default function Generate() {
         </Modal.Container>
       </Modal>
     </div>
+  );
+}
+
+function AutoGrowTextarea({
+  value,
+  onChange,
+  placeholder,
+  minRows = 3,
+  ...rest
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  minRows?: number;
+} & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange">) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Only auto-grow when the user hasn't manually resized (height: auto).
+    el.style.height = "auto";
+    el.style.height = `${Math.max(el.scrollHeight, minRows * 22)}px`;
+  }, [value, minRows]);
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      rows={minRows}
+      className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none resize-y"
+      style={{
+        background: "var(--field-background)",
+        color: "var(--foreground)",
+        borderColor: "var(--border)",
+        minHeight: minRows * 22 + 16,
+      }}
+      {...rest}
+    />
   );
 }
 
@@ -850,14 +967,12 @@ function DynamicGenField({
         <FieldLabel small required={field.required}>
           {field.label}
         </FieldLabel>
-        <textarea
-          rows={3}
+        <AutoGrowTextarea
+          minRows={3}
           placeholder={field.placeholder ?? ""}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={onChange}
           data-testid={`input-gen-extra-${field.id}`}
-          className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none resize-y"
-          style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }}
         />
       </div>
     );
