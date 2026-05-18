@@ -238,47 +238,50 @@ function SidebarInner({
         className="h-14 md:h-16 flex items-center border-b shrink-0"
         style={{
           borderColor: "var(--border)",
-          paddingLeft: collapsed ? 0 : 20,
-          paddingRight: collapsed ? 0 : 12,
+          paddingLeft: collapsed ? 8 : 20,
+          paddingRight: collapsed ? 8 : 12,
           justifyContent: collapsed ? "center" : "space-between",
         }}
       >
-        <Link
-          href="/app"
-          onClick={onNavigate}
-          className="flex items-center gap-2 font-semibold tracking-tight"
-          style={{ color: "var(--foreground)" }}
-          data-testid="link-logo"
-        >
-          <span
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md"
-            style={{
-              background:
-                "var(--accent-soft)",
-              color: "var(--accent)",
-            }}
+        {!collapsed && (
+          <Link
+            href="/app"
+            onClick={onNavigate}
+            className="flex items-center gap-2 font-semibold tracking-tight"
+            style={{ color: "var(--foreground)" }}
+            data-testid="link-logo"
           >
-            <Sparkles className="h-4 w-4" />
-          </span>
-          {!collapsed && (
+            <span
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md"
+              style={{
+                background: "var(--foreground)",
+                color: "var(--background)",
+              }}
+            >
+              <Sparkles className="h-4 w-4" />
+            </span>
             <span className="text-[15px]">ContentLab</span>
-          )}
-        </Link>
-        {onToggleCollapse && !collapsed && (
+          </Link>
+        )}
+        {onToggleCollapse && (
           <Tooltip>
             <Tooltip.Trigger>
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 w-8 p-0"
+                className="h-9 w-9 p-0 flex items-center justify-center"
                 onPress={onToggleCollapse}
-                aria-label="Collapse sidebar"
-                data-testid="button-collapse-sidebar"
+                aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                data-testid={collapsed ? "button-expand-sidebar" : "button-collapse-sidebar"}
               >
-                <PanelLeftClose className="h-4 w-4" />
+                {collapsed ? (
+                  <PanelLeftOpen className="h-[18px] w-[18px]" />
+                ) : (
+                  <PanelLeftClose className="h-[18px] w-[18px]" />
+                )}
               </Button>
             </Tooltip.Trigger>
-            <Tooltip.Content>Collapse</Tooltip.Content>
+            <Tooltip.Content>{collapsed ? "Expand" : "Collapse"}</Tooltip.Content>
           </Tooltip>
         )}
       </div>
@@ -288,7 +291,7 @@ function SidebarInner({
         className="flex-1 overflow-y-auto py-3"
         style={{ paddingLeft: collapsed ? 8 : 12, paddingRight: collapsed ? 8 : 12 }}
       >
-        <ul className="space-y-1">
+        <ul className="space-y-1.5">
           {NAV_ITEMS.map((item) => (
             <NavRow
               key={item.href}
@@ -303,7 +306,7 @@ function SidebarInner({
 
       {/* Footer actions */}
       <div
-        className="border-t shrink-0 py-3 space-y-1"
+        className="border-t shrink-0 py-3 space-y-1.5"
         style={{
           borderColor: "var(--border)",
           paddingLeft: collapsed ? 8 : 12,
@@ -326,23 +329,6 @@ function SidebarInner({
           loading={isSigningOut}
           testId="button-signout"
         />
-        {onToggleCollapse && collapsed && (
-          <Tooltip>
-            <Tooltip.Trigger>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full h-9 p-0 flex items-center justify-center"
-                onPress={onToggleCollapse}
-                aria-label="Expand sidebar"
-                data-testid="button-expand-sidebar"
-              >
-                <PanelLeftOpen className="h-4 w-4" />
-              </Button>
-            </Tooltip.Trigger>
-            <Tooltip.Content>Expand</Tooltip.Content>
-          </Tooltip>
-        )}
       </div>
     </div>
   );
@@ -367,13 +353,11 @@ function NavRow({
       data-testid={`nav-${item.href.replace(/\//g, "-")}`}
       className="flex items-center gap-3 rounded-lg text-sm font-medium transition-colors"
       style={{
-        height: 38,
+        height: collapsed ? 44 : 38,
         padding: collapsed ? "0" : "0 12px",
         justifyContent: collapsed ? "center" : "flex-start",
-        background: active
-          ? "var(--accent-soft)"
-          : "transparent",
-        color: active ? "var(--accent)" : "var(--foreground)",
+        background: active ? "var(--foreground)" : "transparent",
+        color: active ? "var(--background)" : "var(--foreground)",
       }}
       onMouseEnter={(e) => {
         if (!active)

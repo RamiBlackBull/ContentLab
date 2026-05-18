@@ -26,8 +26,6 @@ import {
   Modal,
   Spinner,
   Tabs,
-  TextArea,
-  Input,
 } from "@heroui/react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -320,8 +318,12 @@ export default function Generate() {
         </Alert>
       )}
 
-      {/* Mode segmented row */}
-      <div className="flex flex-wrap gap-2">
+      {/* Mode segmented control */}
+      <div
+        className="inline-flex items-center rounded-full p-1 max-w-full overflow-x-auto"
+        style={{ background: "var(--default)" }}
+        role="tablist"
+      >
         {MODES.map((m) => {
           const Icon = m.icon;
           const active = mode === m.id;
@@ -329,16 +331,18 @@ export default function Generate() {
             <button
               key={m.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setMode(m.id as CreateGenerationBodyMode)}
               data-testid={`button-mode-${m.id}`}
-              className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all"
+              className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-all"
               style={{
-                borderColor: active ? "var(--accent)" : "var(--border)",
-                background: active ? "var(--accent)" : "var(--surface)",
-                color: active ? "var(--accent-foreground)" : "var(--foreground)",
+                background: active ? "var(--surface)" : "transparent",
+                color: active ? "var(--foreground)" : "var(--muted)",
+                boxShadow: active ? "0 1px 2px rgba(0,0,0,0.08)" : "none",
               }}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-3.5 w-3.5" />
               {m.label}
             </button>
           );
@@ -346,17 +350,23 @@ export default function Generate() {
       </div>
 
       {/* 2-column workspace */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] items-start">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] items-stretch">
         {/* Form panel */}
-        <Card className="lg:sticky lg:top-4 overflow-hidden">
+        <Card className="lg:sticky lg:top-4 overflow-hidden h-full flex flex-col">
           <Card.Content className="p-5">
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-              <FieldLabel required>Topic</FieldLabel>
-              <div className="-mt-3">
-                <TextArea
+              <div>
+                <FieldLabel required>Topic</FieldLabel>
+                <textarea
                   placeholder="What do you want to talk about? e.g. 5 ways small businesses can save on taxes."
                   rows={3}
                   data-testid="input-topic"
+                  className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 transition resize-y"
+                  style={{
+                    background: "var(--field-background)",
+                    color: "var(--foreground)",
+                    borderColor: "var(--border)",
+                  }}
                   {...register("topic")}
                 />
                 {errors.topic && (
@@ -416,26 +426,21 @@ export default function Generate() {
                   <Disclosure.Body className="pt-3 space-y-3">
                     <div>
                       <FieldLabel small>Target audience</FieldLabel>
-                      <Input placeholder="e.g. Small business owners" data-testid="input-audience" {...register("audience")} />
+                      <input type="text" placeholder="e.g. Small business owners" data-testid="input-audience" className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("audience")} />
                     </div>
                     <div>
                       <FieldLabel small>Tone</FieldLabel>
-                      <Input placeholder="e.g. Confident, witty" data-testid="input-tone" {...register("tone")} />
+                      <input type="text" placeholder="e.g. Confident, witty" data-testid="input-tone" className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("tone")} />
                     </div>
                     <div>
                       <FieldLabel small>Call to action</FieldLabel>
-                      <Input placeholder="e.g. Click link in bio" data-testid="input-cta" {...register("cta")} />
+                      <input type="text" placeholder="e.g. Click link in bio" data-testid="input-cta" className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("cta")} />
                     </div>
                     <div>
                       <FieldLabel small required={mode === CreateGenerationBodyMode.adcopy}>
                         Source transcript / notes
                       </FieldLabel>
-                      <TextArea
-                        rows={4}
-                        placeholder="Paste a transcript, blog post, or notes to use as source material..."
-                        data-testid="textarea-transcript"
-                        {...register("transcript")}
-                      />
+                      <textarea rows={4} placeholder="Paste a transcript, blog post, or notes to use as source material..." data-testid="textarea-transcript" className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none resize-y" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("transcript")} />
                     </div>
                     {genFields.map((f) => (
                       <DynamicGenField
@@ -464,11 +469,11 @@ export default function Generate() {
         </Card>
 
         {/* Results panel */}
-        <div ref={resultsTopRef}>
+        <div ref={resultsTopRef} className="h-full">
           {!generatedOutput && !isPending && <EmptyResults mode={mode} />}
           {!generatedOutput && isPending && <LoadingResults />}
           {generatedOutput && (
-            <Card className="overflow-hidden">
+            <Card className="overflow-hidden h-full flex flex-col">
               <div
                 className="flex items-center justify-between gap-2 border-b px-4 py-3"
                 style={{ borderColor: "var(--border)", background: "var(--surface-secondary)" }}
@@ -691,8 +696,8 @@ function NumberStepper({
 function EmptyResults({ mode }: { mode: CreateGenerationBodyMode }) {
   const label = MODES.find((m) => m.id === mode)?.label ?? "content";
   return (
-    <Card className="border-dashed">
-      <Card.Content className="flex flex-col items-center justify-center text-center py-16 px-6">
+    <Card className="border-dashed h-full">
+      <Card.Content className="flex flex-col items-center justify-center text-center py-16 px-6 h-full">
         <div
           className="rounded-full p-4 mb-4"
           style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
@@ -714,8 +719,8 @@ function EmptyResults({ mode }: { mode: CreateGenerationBodyMode }) {
 
 function LoadingResults() {
   return (
-    <Card>
-      <Card.Content className="py-12 px-6 space-y-4">
+    <Card className="h-full">
+      <Card.Content className="py-12 px-6 space-y-4 h-full">
         <div className="flex items-center gap-3 text-sm" style={{ color: "var(--muted)" }}>
           <Spinner className="h-4 w-4" />
           Drafting your content with ContentLab AI...
@@ -801,10 +806,12 @@ function VariationCard({
         </div>
       </div>
       {isEditing ? (
-        <TextArea
+        <textarea
           value={value}
-          onChange={(e) => setValue((e.target as HTMLTextAreaElement).value)}
+          onChange={(e) => setValue(e.target.value)}
           rows={5}
+          className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none resize-y"
+          style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }}
         />
       ) : (
         <div className="whitespace-pre-wrap text-sm leading-relaxed">{text}</div>
@@ -843,12 +850,14 @@ function DynamicGenField({
         <FieldLabel small required={field.required}>
           {field.label}
         </FieldLabel>
-        <TextArea
+        <textarea
           rows={3}
           placeholder={field.placeholder ?? ""}
           value={value}
-          onChange={(e) => onChange((e.target as HTMLTextAreaElement).value)}
+          onChange={(e) => onChange(e.target.value)}
           data-testid={`input-gen-extra-${field.id}`}
+          className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none resize-y"
+          style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }}
         />
       </div>
     );
@@ -858,12 +867,14 @@ function DynamicGenField({
       <FieldLabel small required={field.required}>
         {field.label}
       </FieldLabel>
-      <Input
+      <input
         type={field.type === "email" ? "email" : field.type === "tel" ? "tel" : "text"}
         placeholder={field.placeholder ?? ""}
         value={value}
-        onChange={(e) => onChange((e.target as HTMLInputElement).value)}
+        onChange={(e) => onChange(e.target.value)}
         data-testid={`input-gen-extra-${field.id}`}
+        className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none"
+        style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }}
       />
     </div>
   );
