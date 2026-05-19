@@ -116,6 +116,20 @@ export interface MeResponse {
   quota: QuotaStatus;
 }
 
+export interface ContentProfileLink {
+  label?: string;
+  url: string;
+}
+
+export interface ContentProfile {
+  businessName: string;
+  description: string;
+  services: string[];
+  serviceAreas: string;
+  audience: string;
+  links: ContentProfileLink[];
+}
+
 export type GenerationInputsExtras = { [key: string]: string };
 
 export interface GenerationInputs {

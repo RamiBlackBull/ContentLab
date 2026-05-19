@@ -10,6 +10,8 @@ export * from "./adminAccount";
 export * from "./adminMeResponse";
 export * from "./authResponse";
 export * from "./changePasswordBody";
+export * from "./contentProfile";
+export * from "./contentProfileLink";
 export * from "./createAdminBody";
 export * from "./createGenerationBody";
 export * from "./createGenerationBodyMode";

@@ -11,6 +11,7 @@ import {
 } from "@heroui/react";
 import {
   PenTool,
+  Briefcase,
   History as HistoryIcon,
   User as UserIcon,
   LogOut,
@@ -28,6 +29,7 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Create", href: "/app", icon: PenTool },
+  { label: "Content Profile", href: "/app/content-profile", icon: Briefcase },
   { label: "History", href: "/app/history", icon: HistoryIcon },
   { label: "Account", href: "/app/account", icon: UserIcon },
 ];

@@ -21,6 +21,7 @@ import type {
   AdminMeResponse,
   AuthResponse,
   ChangePasswordBody,
+  ContentProfile,
   CreateAdminBody,
   CreateGenerationBody,
   CreateKbBody,
@@ -604,6 +605,167 @@ export function useGetMe<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Get the current user's content profile (business knowledge for the AI)
+ */
+export const getGetContentProfileUrl = () => {
+  return `/api/me/content-profile`;
+};
+
+export const getContentProfile = async (
+  options?: RequestInit,
+): Promise<ContentProfile> => {
+  return customFetch<ContentProfile>(getGetContentProfileUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetContentProfileQueryKey = () => {
+  return [`/api/me/content-profile`] as const;
+};
+
+export const getGetContentProfileQueryOptions = <
+  TData = Awaited<ReturnType<typeof getContentProfile>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getContentProfile>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetContentProfileQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getContentProfile>>
+  > = ({ signal }) => getContentProfile({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getContentProfile>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetContentProfileQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getContentProfile>>
+>;
+export type GetContentProfileQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get the current user's content profile (business knowledge for the AI)
+ */
+
+export function useGetContentProfile<
+  TData = Awaited<ReturnType<typeof getContentProfile>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getContentProfile>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetContentProfileQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Update the current user's content profile
+ */
+export const getUpdateContentProfileUrl = () => {
+  return `/api/me/content-profile`;
+};
+
+export const updateContentProfile = async (
+  contentProfile: ContentProfile,
+  options?: RequestInit,
+): Promise<ContentProfile> => {
+  return customFetch<ContentProfile>(getUpdateContentProfileUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(contentProfile),
+  });
+};
+
+export const getUpdateContentProfileMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateContentProfile>>,
+    TError,
+    { data: BodyType<ContentProfile> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateContentProfile>>,
+  TError,
+  { data: BodyType<ContentProfile> },
+  TContext
+> => {
+  const mutationKey = ["updateContentProfile"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateContentProfile>>,
+    { data: BodyType<ContentProfile> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateContentProfile(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateContentProfileMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateContentProfile>>
+>;
+export type UpdateContentProfileMutationBody = BodyType<ContentProfile>;
+export type UpdateContentProfileMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Update the current user's content profile
+ */
+export const useUpdateContentProfile = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateContentProfile>>,
+    TError,
+    { data: BodyType<ContentProfile> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateContentProfile>>,
+  TError,
+  { data: BodyType<ContentProfile> },
+  TContext
+> => {
+  return useMutation(getUpdateContentProfileMutationOptions(options));
+};
 
 /**
  * @summary List current user's generation history

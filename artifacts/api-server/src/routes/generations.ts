@@ -14,6 +14,7 @@ import { requireUser } from "../lib/auth";
 import { computeQuota } from "../lib/quota";
 import { generate, refineOne, type GenerationInputs, type GenerationOutput } from "../lib/generate";
 import { getSettings } from "../lib/settings";
+import { profileContextText } from "../lib/contentProfile";
 
 const router: IRouter = Router();
 
@@ -56,7 +57,12 @@ router.post("/generations", async (req, res): Promise<void> => {
   const variations = Math.min(Math.max(1, parsed.data.variations), 5);
   let output;
   try {
-    const result = await generate(parsed.data.mode, parsed.data.inputs, variations);
+    const result = await generate(
+      parsed.data.mode,
+      parsed.data.inputs,
+      variations,
+      profileContextText(req.user!),
+    );
     output = result.output;
   } catch (err) {
     req.log.error({ err }, "generation failed");
@@ -179,6 +185,7 @@ router.post("/generations/:id/refine", async (req, res): Promise<void> => {
       (row.inputs as GenerationInputs) ?? { topic: "" },
       originalText,
       instruction,
+      profileContextText(req.user!),
     );
   } catch (err) {
     req.log.error({ err }, "refinement failed");

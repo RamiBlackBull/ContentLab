@@ -119,6 +119,54 @@ export const GetMeResponse = zod.object({
 });
 
 /**
+ * @summary Get the current user's content profile (business knowledge for the AI)
+ */
+export const GetContentProfileResponse = zod.object({
+  businessName: zod.string(),
+  description: zod.string(),
+  services: zod.array(zod.string()),
+  serviceAreas: zod.string(),
+  audience: zod.string(),
+  links: zod.array(
+    zod.object({
+      label: zod.string().optional(),
+      url: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Update the current user's content profile
+ */
+export const UpdateContentProfileBody = zod.object({
+  businessName: zod.string(),
+  description: zod.string(),
+  services: zod.array(zod.string()),
+  serviceAreas: zod.string(),
+  audience: zod.string(),
+  links: zod.array(
+    zod.object({
+      label: zod.string().optional(),
+      url: zod.string(),
+    }),
+  ),
+});
+
+export const UpdateContentProfileResponse = zod.object({
+  businessName: zod.string(),
+  description: zod.string(),
+  services: zod.array(zod.string()),
+  serviceAreas: zod.string(),
+  audience: zod.string(),
+  links: zod.array(
+    zod.object({
+      label: zod.string().optional(),
+      url: zod.string(),
+    }),
+  ),
+});
+
+/**
  * @summary List current user's generation history
  */
 export const ListGenerationsResponseItem = zod.object({

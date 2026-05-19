@@ -4,7 +4,9 @@ import { db, usersTable } from "@workspace/db";
 import {
   SignupTrialBody,
   LoginBody,
+  UpdateContentProfileBody,
 } from "@workspace/api-zod";
+import { readContentProfile, writeContentProfile } from "../lib/contentProfile";
 import {
   createUserSession,
   destroySession,
@@ -107,6 +109,20 @@ router.get("/auth/me", requireUser, async (req, res): Promise<void> => {
   const user = req.user!;
   const quota = await computeQuota(user);
   res.json({ user: publicUser(user), quota });
+});
+
+router.get("/me/content-profile", requireUser, async (req, res): Promise<void> => {
+  res.json(readContentProfile(req.user!));
+});
+
+router.put("/me/content-profile", requireUser, async (req, res): Promise<void> => {
+  const parsed = UpdateContentProfileBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const updated = await writeContentProfile(req.user!, parsed.data);
+  res.json(updated);
 });
 
 export default router;

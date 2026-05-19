@@ -101,10 +101,14 @@ function userPromptForComponent(
   variations: number,
   kb: string,
   hot: string,
+  profile: string,
 ): string {
   const lines: string[] = [];
   if (hot) {
     lines.push(hot);
+  }
+  if (profile) {
+    lines.push(profile);
   }
   if (kb) {
     lines.push("## BlackBull Knowledge Base (use these as reference, do not quote verbatim)");
@@ -192,6 +196,7 @@ export async function refineOne(
   inputs: GenerationInputs,
   originalText: string,
   instruction: string,
+  profileContext = "",
 ): Promise<string> {
   const settings = await getSettings();
   const queryParts = [
@@ -219,7 +224,7 @@ export async function refineOne(
   });
   const sys = await getActivePrompt(component);
   const hot = hotContext(component, settings);
-  const baseUser = userPromptForComponent(component, inputs, 1, kb.text, hot);
+  const baseUser = userPromptForComponent(component, inputs, 1, kb.text, hot, profileContext);
   const key = component === "hook" ? "hooks" : component === "script" ? "scripts" : "adCopy";
   const refineBlock = [
     "",
@@ -250,6 +255,7 @@ export async function generate(
   mode: string,
   inputs: GenerationInputs,
   variations: number,
+  profileContext = "",
 ): Promise<GenerationResult> {
   const settings = await getSettings();
   const components = MODE_COMPONENTS[mode] ?? ["hook"];
@@ -284,7 +290,7 @@ export async function generate(
     });
     const sys = await getActivePrompt(c);
     const hot = hotContext(c, settings);
-    const user = userPromptForComponent(c, inputs, cap, kb.text, hot);
+    const user = userPromptForComponent(c, inputs, cap, kb.text, hot, profileContext);
     const model = modelForComponent(c, settings);
     const temperature = tempForComponent(c, settings);
     const text = await callOnce(sys, user, model, temperature, settings.maxTokens);

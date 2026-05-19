@@ -13,6 +13,7 @@ import AdminLogin from "@/pages/admin/login";
 
 import AppLayout from "@/pages/app/layout";
 import Generate from "@/pages/app/generate";
+import ContentProfile from "@/pages/app/content-profile";
 import History from "@/pages/app/history";
 import Account from "@/pages/app/account";
 
@@ -33,23 +34,24 @@ function AppRouter() {
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/spike" component={Spike} />
 
-      <Route path="/app*">
+      <Route path="/app" nest>
         <RequireUser>
           <AppLayout>
             <Switch>
-              <Route path="/app" component={Generate} />
-              <Route path="/app/history" component={History} />
-              <Route path="/app/account" component={Account} />
+              <Route path="/" component={Generate} />
+              <Route path="/content-profile" component={ContentProfile} />
+              <Route path="/history" component={History} />
+              <Route path="/account" component={Account} />
               <Route component={NotFound} />
             </Switch>
           </AppLayout>
         </RequireUser>
       </Route>
 
-      <Route path="/admin*">
+      <Route path="/admin" nest>
         <RequireAdmin>
           <Switch>
-            <Route path="/admin" component={AdminIndex} />
+            <Route path="/" component={AdminIndex} />
             <Route component={NotFound} />
           </Switch>
         </RequireAdmin>
