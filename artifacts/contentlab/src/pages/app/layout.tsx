@@ -94,7 +94,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className="bb-theme min-h-screen flex"
+      className="bb-theme h-screen flex overflow-hidden"
       style={{ background: "var(--background)", color: "var(--foreground)" }}
     >
       {/* Desktop sidebar + outside collapse tab */}
