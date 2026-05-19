@@ -1299,7 +1299,7 @@ export const clarifyGeneration = async (
 };
 
 export const getClarifyGenerationMutationOptions = <
-  TError = ErrorType<ErrorResponse>,
+  TError = ErrorType<ErrorResponse | QuotaError>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -1340,13 +1340,15 @@ export type ClarifyGenerationMutationResult = NonNullable<
   Awaited<ReturnType<typeof clarifyGeneration>>
 >;
 export type ClarifyGenerationMutationBody = BodyType<ClarifyGenerationBody>;
-export type ClarifyGenerationMutationError = ErrorType<ErrorResponse>;
+export type ClarifyGenerationMutationError = ErrorType<
+  ErrorResponse | QuotaError
+>;
 
 /**
  * @summary Get AI clarifying questions for a brief before generating
  */
 export const useClarifyGeneration = <
-  TError = ErrorType<ErrorResponse>,
+  TError = ErrorType<ErrorResponse | QuotaError>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<

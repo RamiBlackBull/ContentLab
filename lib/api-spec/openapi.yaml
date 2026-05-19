@@ -369,6 +369,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "402":
+          description: Quota exhausted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotaError"
 
   /generations/quota:
     get:
