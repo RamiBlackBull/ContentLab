@@ -72,7 +72,7 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
     if (ok) {
       toast({
         variant: "success",
-        title: "Everything has been updated",
+        title: "Changes made and saved",
       });
     }
   };
