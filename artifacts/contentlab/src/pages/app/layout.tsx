@@ -100,7 +100,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <aside
           className="h-full flex flex-col border-r transition-[width] duration-200 ease-out"
           style={{
-            width: collapsed ? 76 : 264,
+            width: collapsed ? 76 : 216,
             borderColor: "var(--border)",
             background: "var(--surface)",
           }}
