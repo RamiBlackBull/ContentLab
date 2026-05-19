@@ -6,7 +6,6 @@ import {
   Avatar,
   Button,
   Drawer,
-  Modal,
   Spinner,
   Tooltip,
 } from "@heroui/react";
@@ -313,70 +312,89 @@ function UnsavedChangesModal({
   onDiscard: () => void;
   onCancel: () => void;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSaving) onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open, isSaving, onCancel]);
+
+  if (!open) return null;
+
   return (
-    <Modal
-      isOpen={open}
-      onOpenChange={(next) => {
-        if (!next && !isSaving) onCancel();
-      }}
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Unsaved changes"
     >
-      <Modal.Backdrop />
-      <Modal.Container placement="center" size="sm">
-        <Modal.Dialog aria-label="Unsaved changes">
-          <div
-            className="bb-theme p-6 space-y-5"
-            style={{ background: "var(--overlay)", color: "var(--foreground)" }}
+      <div
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        onClick={() => {
+          if (!isSaving) onCancel();
+        }}
+        data-testid="modal-backdrop"
+      />
+      <div
+        className="bb-theme relative z-10 w-full max-w-md rounded-xl border shadow-2xl p-6 space-y-5"
+        style={{
+          background: "var(--background)",
+          color: "var(--foreground)",
+          borderColor: "var(--border)",
+        }}
+      >
+        <div className="flex items-start gap-3">
+          <span
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full shrink-0"
+            style={{ background: "var(--default)", color: "var(--foreground)" }}
           >
-            <div className="flex items-start gap-3">
-              <span
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full shrink-0"
-                style={{
-                  background: "var(--default)",
-                  color: "var(--foreground)",
-                }}
-              >
-                <AlertTriangle className="h-5 w-5" />
-              </span>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold leading-tight">
-                  You have unsaved changes
-                </h2>
-                <p className="text-sm" style={{ color: "var(--muted)" }}>
-                  Would you like to save your changes before leaving this page?
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-              <Button
-                variant="ghost"
-                className="!rounded-md h-10"
-                onPress={onDiscard}
-                isDisabled={isSaving}
-                data-testid="button-discard-changes"
-              >
-                Discard changes
-              </Button>
-              <Button
-                variant="primary"
-                className="!rounded-md h-10"
-                onPress={onSave}
-                isDisabled={isSaving}
-                data-testid="button-save-now"
-              >
-                {isSaving ? (
-                  <span className="inline-flex items-center gap-2">
-                    <Spinner className="h-4 w-4" />
-                    Saving…
-                  </span>
-                ) : (
-                  "Yes, save now"
-                )}
-              </Button>
-            </div>
+            <AlertTriangle className="h-5 w-5" />
+          </span>
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-lg font-semibold leading-tight">
+              You have unsaved changes
+            </h2>
+            <p className="text-sm" style={{ color: "var(--muted)" }}>
+              Would you like to save your changes before leaving this page?
+            </p>
           </div>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal>
+        </div>
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+          <Button
+            variant="ghost"
+            className="!rounded-md h-10 px-4"
+            onPress={onDiscard}
+            isDisabled={isSaving}
+            data-testid="button-discard-changes"
+          >
+            Discard changes
+          </Button>
+          <Button
+            variant="primary"
+            className="!rounded-md h-10 px-4"
+            onPress={onSave}
+            isDisabled={isSaving}
+            data-testid="button-save-now"
+          >
+            {isSaving ? (
+              <span className="inline-flex items-center gap-2">
+                <Spinner className="h-4 w-4" />
+                Saving…
+              </span>
+            ) : (
+              "Yes, save now"
+            )}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }
 
