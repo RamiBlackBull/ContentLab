@@ -343,49 +343,80 @@ function UnsavedChangesModal({
         data-testid="modal-backdrop"
       />
       <div
-        className="bb-theme relative z-10 rounded-xl border shadow-2xl p-5"
+        className="relative z-10 rounded-lg border shadow-2xl"
         style={{
-          width: "min(360px, calc(100vw - 32px))",
+          width: "min(320px, calc(100vw - 32px))",
+          minHeight: 0,
+          padding: 16,
           background: "var(--background)",
           color: "var(--foreground)",
           borderColor: "var(--border)",
         }}
       >
-        <h2 className="text-base font-semibold leading-tight">
+        <h2 style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.2, margin: 0 }}>
           Unsaved changes
         </h2>
         <p
-          className="text-[13px] mt-1.5 leading-snug"
-          style={{ color: "var(--muted)" }}
+          style={{
+            fontSize: 12,
+            lineHeight: 1.35,
+            margin: "4px 0 0 0",
+            color: "var(--muted)",
+          }}
         >
           Save your changes before leaving this page?
         </p>
-        <div className="flex justify-end gap-2 mt-4">
-          <Button
-            variant="ghost"
-            className="!rounded-md h-9 px-3 text-sm"
-            onPress={onDiscard}
-            isDisabled={isSaving}
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
+          <button
+            type="button"
+            onClick={onDiscard}
+            disabled={isSaving}
             data-testid="button-discard-changes"
+            style={{
+              height: 30,
+              padding: "0 10px",
+              fontSize: 12,
+              fontWeight: 500,
+              borderRadius: 6,
+              border: "1px solid var(--border)",
+              background: "transparent",
+              color: "var(--foreground)",
+              cursor: isSaving ? "not-allowed" : "pointer",
+              opacity: isSaving ? 0.6 : 1,
+            }}
           >
             Discard
-          </Button>
-          <Button
-            variant="primary"
-            className="!rounded-md h-9 px-3 text-sm"
-            onPress={onSave}
-            isDisabled={isSaving}
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={isSaving}
             data-testid="button-save-now"
+            style={{
+              height: 30,
+              padding: "0 12px",
+              fontSize: 12,
+              fontWeight: 600,
+              borderRadius: 6,
+              border: "1px solid var(--foreground)",
+              background: "var(--foreground)",
+              color: "var(--background)",
+              cursor: isSaving ? "not-allowed" : "pointer",
+              opacity: isSaving ? 0.6 : 1,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+            }}
           >
             {isSaving ? (
-              <span className="inline-flex items-center gap-2">
-                <Spinner className="h-3.5 w-3.5" />
+              <>
+                <Spinner className="h-3 w-3" />
                 Saving…
-              </span>
+              </>
             ) : (
               "Save now"
             )}
-          </Button>
+          </button>
         </div>
       </div>
     </div>
