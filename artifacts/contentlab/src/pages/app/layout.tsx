@@ -336,60 +336,54 @@ function UnsavedChangesModal({
       aria-label="Unsaved changes"
     >
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/50"
         onClick={() => {
           if (!isSaving) onCancel();
         }}
         data-testid="modal-backdrop"
       />
       <div
-        className="bb-theme relative z-10 w-full max-w-md rounded-xl border shadow-2xl p-6 space-y-5"
+        className="bb-theme relative z-10 rounded-xl border shadow-2xl p-5"
         style={{
+          width: "min(360px, calc(100vw - 32px))",
           background: "var(--background)",
           color: "var(--foreground)",
           borderColor: "var(--border)",
         }}
       >
-        <div className="flex items-start gap-3">
-          <span
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full shrink-0"
-            style={{ background: "var(--default)", color: "var(--foreground)" }}
-          >
-            <AlertTriangle className="h-5 w-5" />
-          </span>
-          <div className="space-y-1 min-w-0">
-            <h2 className="text-lg font-semibold leading-tight">
-              You have unsaved changes
-            </h2>
-            <p className="text-sm" style={{ color: "var(--muted)" }}>
-              Would you like to save your changes before leaving this page?
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+        <h2 className="text-base font-semibold leading-tight">
+          Unsaved changes
+        </h2>
+        <p
+          className="text-[13px] mt-1.5 leading-snug"
+          style={{ color: "var(--muted)" }}
+        >
+          Save your changes before leaving this page?
+        </p>
+        <div className="flex justify-end gap-2 mt-4">
           <Button
             variant="ghost"
-            className="!rounded-md h-10 px-4"
+            className="!rounded-md h-9 px-3 text-sm"
             onPress={onDiscard}
             isDisabled={isSaving}
             data-testid="button-discard-changes"
           >
-            Discard changes
+            Discard
           </Button>
           <Button
             variant="primary"
-            className="!rounded-md h-10 px-4"
+            className="!rounded-md h-9 px-3 text-sm"
             onPress={onSave}
             isDisabled={isSaving}
             data-testid="button-save-now"
           >
             {isSaving ? (
               <span className="inline-flex items-center gap-2">
-                <Spinner className="h-4 w-4" />
+                <Spinner className="h-3.5 w-3.5" />
                 Saving…
               </span>
             ) : (
-              "Yes, save now"
+              "Save now"
             )}
           </Button>
         </div>
