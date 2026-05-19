@@ -349,19 +349,17 @@ export async function clarifyBrief(
   const formats = new Set(trimmed.map((q) => q.type));
   if (trimmed.length >= 2 && formats.size < 2) {
     const target: ClarifyQuestion["type"] = trimmed[0].type === "text" ? "choice" : "text";
-    const swapIdx = trimmed.findIndex((q) => q.type !== target);
-    if (swapIdx < 0) {
-      const q = trimmed[trimmed.length - 1];
-      if (target === "text") {
-        trimmed[trimmed.length - 1] = { id: q.id, question: q.question, type: "text" };
-      } else {
-        trimmed[trimmed.length - 1] = {
-          id: q.id,
-          question: q.question,
-          type: "choice",
-          options: ["Yes", "No", "Not sure"],
-        };
-      }
+    const swapAt = trimmed.length - 1;
+    const q = trimmed[swapAt];
+    if (target === "text") {
+      trimmed[swapAt] = { id: q.id, question: q.question, type: "text" };
+    } else {
+      trimmed[swapAt] = {
+        id: q.id,
+        question: q.question,
+        type: "choice",
+        options: ["Yes", "No", "Not sure"],
+      };
     }
   }
   return trimmed;
