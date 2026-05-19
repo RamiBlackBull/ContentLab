@@ -193,17 +193,24 @@ export default function Generate() {
         { data: { mode, inputs } },
         {
           onSuccess: (res) => {
-            setClarifyQuestions(res.questions);
+            const qs = Array.isArray(res.questions) ? res.questions : [];
+            if (qs.length === 0) {
+              pendingBriefRef.current = null;
+              runGenerate(mode, inputs);
+              return;
+            }
+            setClarifyQuestions(qs);
             setTimeout(() => {
               resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             }, 80);
           },
-          onError: (err) => {
+          onError: () => {
+            pendingBriefRef.current = null;
             toast({
-              variant: "destructive",
-              title: "Could not get questions",
-              description: (err instanceof Error ? err.message : null) || "Try again or turn off Ask me first.",
+              title: "Skipping questions",
+              description: "Could not load questions, generating with what you have.",
             });
+            runGenerate(mode, inputs);
           },
         },
       );

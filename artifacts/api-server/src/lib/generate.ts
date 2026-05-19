@@ -296,7 +296,8 @@ export async function clarifyBrief(
   }
   const system = [
     "You are a senior content strategist helping a creator sharpen a brief BEFORE generating short-form social content.",
-    "Your job: read the brief and produce 3 to 5 short, high-signal CLARIFYING QUESTIONS that would meaningfully change the output if answered.",
+    "Your job: read the brief and produce 2 to 4 short, high-signal CLARIFYING QUESTIONS that would meaningfully change the output if answered.",
+    "If the brief is already detailed enough that no clarification would change the output, return an empty questions array. Do NOT invent filler questions.",
     "Rules:",
     "- Never ask anything already answered in the brief.",
     "- Prefer concrete questions over vague ones (e.g. 'Which proof point is strongest?' beats 'Tell me more').",
@@ -320,7 +321,7 @@ export async function clarifyBrief(
   const parsed = extractJson(text) as { questions?: unknown };
   const arr = Array.isArray(parsed.questions) ? parsed.questions : [];
   const out: ClarifyQuestion[] = [];
-  for (let i = 0; i < arr.length && out.length < 5; i++) {
+  for (let i = 0; i < arr.length && out.length < 4; i++) {
     const q = arr[i] as Record<string, unknown>;
     if (!q || typeof q !== "object") continue;
     const question = typeof q.question === "string" ? q.question.trim() : "";
@@ -338,20 +339,23 @@ export async function clarifyBrief(
     }
     out.push(cleaned);
   }
-  if (out.length < 3) {
-    throw new Error("Model returned too few clarifying questions");
+  if (out.length === 1) {
+    return [];
   }
-  const trimmed = out.slice(0, 5);
+  if (out.length === 0) {
+    return [];
+  }
+  const trimmed = out.slice(0, 4);
   const formats = new Set(trimmed.map((q) => q.type));
-  if (formats.size < 2) {
+  if (trimmed.length >= 2 && formats.size < 2) {
     const target: ClarifyQuestion["type"] = trimmed[0].type === "text" ? "choice" : "text";
     const swapIdx = trimmed.findIndex((q) => q.type !== target);
-    if (swapIdx >= 0) {
-      const q = trimmed[swapIdx];
+    if (swapIdx < 0) {
+      const q = trimmed[trimmed.length - 1];
       if (target === "text") {
-        trimmed[swapIdx] = { id: q.id, question: q.question, type: "text" };
+        trimmed[trimmed.length - 1] = { id: q.id, question: q.question, type: "text" };
       } else {
-        trimmed[swapIdx] = {
+        trimmed[trimmed.length - 1] = {
           id: q.id,
           question: q.question,
           type: "choice",
