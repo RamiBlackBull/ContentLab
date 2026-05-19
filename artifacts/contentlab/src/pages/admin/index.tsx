@@ -62,7 +62,7 @@ export default function AdminIndex() {
 
   const handleSignOut = () => {
     removeAdminToken();
-    setLocation("/admin/login");
+    setLocation("~/admin/login");
   };
 
   return (

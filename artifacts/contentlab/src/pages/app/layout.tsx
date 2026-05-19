@@ -28,10 +28,10 @@ type NavItem = {
 };
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Create", href: "/app", icon: PenTool },
-  { label: "Content Profile", href: "/app/content-profile", icon: Briefcase },
-  { label: "History", href: "/app/history", icon: HistoryIcon },
-  { label: "Account", href: "/app/account", icon: UserIcon },
+  { label: "Create", href: "/", icon: PenTool },
+  { label: "Content Profile", href: "/content-profile", icon: Briefcase },
+  { label: "History", href: "/history", icon: HistoryIcon },
+  { label: "Account", href: "/account", icon: UserIcon },
 ];
 
 const COLLAPSED_KEY = "bb:sidebar:collapsed";
@@ -56,7 +56,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     logout.mutate(undefined, {
       onSettled: () => {
         removeToken();
-        setLocation("/");
+        setLocation("~/");
       },
     });
   };
@@ -267,7 +267,7 @@ function SidebarInner({
         }}
       >
         <Link
-          href="/app"
+          href="/"
           onClick={onNavigate}
           className="flex items-center gap-2 font-semibold tracking-tight"
           style={{ color: "var(--foreground)" }}

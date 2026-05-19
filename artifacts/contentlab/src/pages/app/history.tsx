@@ -76,7 +76,7 @@ export default function History() {
               Your content generation history will appear here. Create your first
               piece to get started.
             </p>
-            <Link href="/app">
+            <Link href="/">
               <Button variant="primary" className="rounded-lg">
                 Create Generation <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
