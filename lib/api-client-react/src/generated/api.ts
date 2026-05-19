@@ -21,6 +21,8 @@ import type {
   AdminMeResponse,
   AuthResponse,
   ChangePasswordBody,
+  ClarifyGenerationBody,
+  ClarifyGenerationResponse,
   ContentProfile,
   CreateAdminBody,
   CreateGenerationBody,
@@ -1275,6 +1277,92 @@ export const useRefineGenerationVariation = <
   TContext
 > => {
   return useMutation(getRefineGenerationVariationMutationOptions(options));
+};
+
+/**
+ * @summary Get AI clarifying questions for a brief before generating
+ */
+export const getClarifyGenerationUrl = () => {
+  return `/api/generations/clarify`;
+};
+
+export const clarifyGeneration = async (
+  clarifyGenerationBody: ClarifyGenerationBody,
+  options?: RequestInit,
+): Promise<ClarifyGenerationResponse> => {
+  return customFetch<ClarifyGenerationResponse>(getClarifyGenerationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(clarifyGenerationBody),
+  });
+};
+
+export const getClarifyGenerationMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clarifyGeneration>>,
+    TError,
+    { data: BodyType<ClarifyGenerationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof clarifyGeneration>>,
+  TError,
+  { data: BodyType<ClarifyGenerationBody> },
+  TContext
+> => {
+  const mutationKey = ["clarifyGeneration"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof clarifyGeneration>>,
+    { data: BodyType<ClarifyGenerationBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return clarifyGeneration(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ClarifyGenerationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof clarifyGeneration>>
+>;
+export type ClarifyGenerationMutationBody = BodyType<ClarifyGenerationBody>;
+export type ClarifyGenerationMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get AI clarifying questions for a brief before generating
+ */
+export const useClarifyGeneration = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof clarifyGeneration>>,
+    TError,
+    { data: BodyType<ClarifyGenerationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof clarifyGeneration>>,
+  TError,
+  { data: BodyType<ClarifyGenerationBody> },
+  TContext
+> => {
+  return useMutation(getClarifyGenerationMutationOptions(options));
 };
 
 /**

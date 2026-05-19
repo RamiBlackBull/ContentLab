@@ -339,6 +339,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/QuotaError"
 
+  /generations/clarify:
+    post:
+      operationId: clarifyGeneration
+      tags: [generations]
+      summary: Get AI clarifying questions for a brief before generating
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClarifyGenerationBody"
+      responses:
+        "200":
+          description: Questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClarifyGenerationResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /generations/quota:
     get:
       operationId: getQuota
@@ -1027,6 +1058,14 @@ components:
           type: object
           additionalProperties:
             type: string
+        clarifyAnswers:
+          type: array
+          items:
+            type: object
+            properties:
+              question: { type: string }
+              answer: { type: string }
+            required: [question, answer]
       required: [topic]
 
     GenerationOutput:
@@ -1041,6 +1080,38 @@ components:
         adCopy:
           type: array
           items: { type: string }
+
+    ClarifyGenerationBody:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum: [hook, hook_script, hook_script_adcopy, script, adcopy]
+        inputs:
+          $ref: "#/components/schemas/GenerationInputs"
+      required: [mode, inputs]
+
+    ClarifyQuestion:
+      type: object
+      properties:
+        id: { type: string }
+        question: { type: string }
+        type:
+          type: string
+          enum: [choice, choice_other, text]
+        options:
+          type: array
+          items: { type: string }
+      required: [id, question, type]
+
+    ClarifyGenerationResponse:
+      type: object
+      properties:
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClarifyQuestion"
+      required: [questions]
 
     CreateGenerationBody:
       type: object

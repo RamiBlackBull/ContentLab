@@ -9,10 +9,11 @@ import {
   UpdateGenerationVariationsParams,
   RefineGenerationVariationParams,
   RefineGenerationVariationBody,
+  ClarifyGenerationBody,
 } from "@workspace/api-zod";
 import { requireUser } from "../lib/auth";
 import { computeQuota } from "../lib/quota";
-import { generate, refineOne, type GenerationInputs, type GenerationOutput } from "../lib/generate";
+import { generate, refineOne, clarifyBrief, type GenerationInputs, type GenerationOutput } from "../lib/generate";
 import { getSettings } from "../lib/settings";
 import { profileContextText } from "../lib/contentProfile";
 
@@ -33,6 +34,38 @@ router.get("/generations", async (req, res): Promise<void> => {
     .where(eq(generationsTable.userId, req.user!.id))
     .orderBy(desc(generationsTable.createdAt));
   res.json(rows);
+});
+
+router.post("/generations/clarify", async (req, res): Promise<void> => {
+  const parsed = ClarifyGenerationBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const quota = await computeQuota(req.user!);
+  if (!quota.canGenerate) {
+    const settings = await getSettings();
+    res.status(402).json({
+      error:
+        quota.blockReason === "trial_expired"
+          ? "Trial expired"
+          : "Daily generation limit reached",
+      reason: quota.blockReason ?? "no_subscription",
+      upgradeUrl: settings.marketplaceUrl,
+    });
+    return;
+  }
+  try {
+    const questions = await clarifyBrief(
+      parsed.data.mode,
+      parsed.data.inputs as GenerationInputs,
+      profileContextText(req.user!),
+    );
+    res.json({ questions });
+  } catch (err) {
+    req.log.error({ err }, "clarify failed");
+    res.status(500).json({ error: "Could not generate questions. Please try again." });
+  }
 });
 
 router.post("/generations", async (req, res): Promise<void> => {

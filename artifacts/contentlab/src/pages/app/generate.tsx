@@ -7,12 +7,14 @@ import {
   useCreateGeneration,
   useUpdateGenerationVariations,
   useRefineGenerationVariation,
+  useClarifyGeneration,
   RefineGenerationBodyComponent,
   useGetPublicFormSchemas,
   ApiError,
   getListGenerationsQueryKey,
   getGetGenerationQueryKey,
   CreateGenerationBodyMode,
+  ClarifyQuestion,
   GenerationInputs,
   GenerationOutput,
   QuotaError,
@@ -73,6 +75,7 @@ export default function Generate() {
   const createGeneration = useCreateGeneration();
   const updateGeneration = useUpdateGenerationVariations();
   const refineVariation = useRefineGenerationVariation();
+  const clarifyGeneration = useClarifyGeneration();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -90,6 +93,13 @@ export default function Generate() {
   const [upgradeReason, setUpgradeReason] = useState("");
   const resultsTopRef = useRef<HTMLDivElement>(null);
 
+  // "Ask me first" clarifying-questions flow
+  const [askFirst, setAskFirst] = useState(false);
+  const [clarifyQuestions, setClarifyQuestions] = useState<ClarifyQuestion[] | null>(null);
+  const [clarifyAnswers, setClarifyAnswers] = useState<Record<string, string>>({});
+  const [clarifyOtherToggles, setClarifyOtherToggles] = useState<Record<string, boolean>>({});
+  const pendingBriefRef = useRef<{ mode: CreateGenerationBodyMode; inputs: GenerationInputs } | null>(null);
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -104,6 +114,47 @@ export default function Generate() {
   });
 
   const { register, handleSubmit, watch, setValue, formState: { errors } } = form;
+
+  const runGenerate = (
+    targetMode: CreateGenerationBodyMode,
+    inputs: GenerationInputs,
+  ) => {
+    lastInputsRef.current = { mode: targetMode, inputs };
+    createGeneration.mutate(
+      { data: { mode: targetMode, variations, inputs } },
+      {
+        onSuccess: (res) => {
+          setGeneratedOutput(res.output);
+          setGenerationId(res.id);
+          setClarifyQuestions(null);
+          setClarifyAnswers({});
+          setClarifyOtherToggles({});
+          pendingBriefRef.current = null;
+          queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
+          setTimeout(() => {
+            resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 80);
+        },
+        onError: (err) => {
+          if (err instanceof ApiError && err.status === 402) {
+            const data = err.data as QuotaError | undefined;
+            setUpgradeReason(
+              data?.reason === "trial_expired"
+                ? "Your trial has expired."
+                : "You have reached your daily generation limit.",
+            );
+            setUpgradeOpen(true);
+          } else {
+            toast({
+              variant: "destructive",
+              title: "Generation failed",
+              description: (err instanceof Error ? err.message : null) || "An error occurred.",
+            });
+          }
+        },
+      },
+    );
+  };
 
   const onSubmit = (values: FormValues) => {
     if (mode === CreateGenerationBodyMode.adcopy && !(values.transcript ?? "").trim()) {
@@ -132,37 +183,56 @@ export default function Generate() {
     );
     if (Object.keys(extrasFiltered).length) inputs.extras = extrasFiltered;
 
-    lastInputsRef.current = { mode, inputs };
-    createGeneration.mutate(
-      { data: { mode, variations, inputs } },
-      {
-        onSuccess: (res) => {
-          setGeneratedOutput(res.output);
-          setGenerationId(res.id);
-          queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
-          setTimeout(() => {
-            resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-          }, 80);
-        },
-        onError: (err) => {
-          if (err instanceof ApiError && err.status === 402) {
-            const data = err.data as QuotaError | undefined;
-            setUpgradeReason(
-              data?.reason === "trial_expired"
-                ? "Your trial has expired."
-                : "You have reached your daily generation limit.",
-            );
-            setUpgradeOpen(true);
-          } else {
+    if (askFirst) {
+      pendingBriefRef.current = { mode, inputs };
+      setGeneratedOutput(null);
+      setClarifyQuestions(null);
+      setClarifyAnswers({});
+      setClarifyOtherToggles({});
+      clarifyGeneration.mutate(
+        { data: { mode, inputs } },
+        {
+          onSuccess: (res) => {
+            setClarifyQuestions(res.questions);
+            setTimeout(() => {
+              resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }, 80);
+          },
+          onError: (err) => {
             toast({
               variant: "destructive",
-              title: "Generation failed",
-              description: (err instanceof Error ? err.message : null) || "An error occurred.",
+              title: "Could not get questions",
+              description: (err instanceof Error ? err.message : null) || "Try again or turn off Ask me first.",
             });
-          }
+          },
         },
-      },
-    );
+      );
+      return;
+    }
+
+    runGenerate(mode, inputs);
+  };
+
+  const submitClarifyAnswers = (skip: boolean) => {
+    const brief = pendingBriefRef.current;
+    if (!brief) return;
+    let inputs = brief.inputs;
+    if (!skip && clarifyQuestions) {
+      const qa: Array<{ question: string; answer: string }> = [];
+      for (const q of clarifyQuestions) {
+        const ans = (clarifyAnswers[q.id] ?? "").trim();
+        if (ans) qa.push({ question: q.question, answer: ans });
+      }
+      if (qa.length) inputs = { ...brief.inputs, clarifyAnswers: qa };
+    }
+    runGenerate(brief.mode, inputs);
+  };
+
+  const cancelClarify = () => {
+    setClarifyQuestions(null);
+    setClarifyAnswers({});
+    setClarifyOtherToggles({});
+    pendingBriefRef.current = null;
   };
 
   const handleMoreVariations = () => {
@@ -350,6 +420,11 @@ export default function Generate() {
   }, [tabs]);
 
   const isPending = createGeneration.isPending;
+  const isClarifying = clarifyGeneration.isPending;
+  const isBusy = isPending || isClarifying;
+  const allClarifyAnswered = (clarifyQuestions ?? []).every(
+    (q) => (clarifyAnswers[q.id] ?? "").trim().length > 0,
+  );
   const platform = watch("platform") || "TikTok";
   const length = watch("length") || "Short";
 
@@ -523,15 +598,53 @@ export default function Generate() {
                 </Disclosure.Content>
               </Disclosure>
 
+              <label
+                className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5"
+                style={{ borderColor: "var(--border)", background: "var(--field-background)" }}
+                data-testid="toggle-ask-first-wrapper"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-medium" style={{ color: "var(--foreground)" }}>
+                    Ask me first
+                  </div>
+                  <div className="text-[11px] leading-snug mt-0.5" style={{ color: "var(--muted)" }}>
+                    The AI asks a few short questions before generating.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={askFirst}
+                  onClick={() => setAskFirst((v) => !v)}
+                  data-testid="toggle-ask-first"
+                  className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition"
+                  style={{ background: askFirst ? "var(--foreground)" : "var(--border)" }}
+                >
+                  <span
+                    className="inline-block h-5 w-5 transform rounded-full transition"
+                    style={{
+                      background: "var(--background)",
+                      transform: askFirst ? "translateX(22px)" : "translateX(2px)",
+                    }}
+                  />
+                </button>
+              </label>
+
               <Button
                 type="submit"
                 variant="primary"
                 className="w-full h-11 rounded-lg text-[15px] font-medium"
-                isDisabled={!canGenerate || isPending}
+                isDisabled={!canGenerate || isBusy}
                 data-testid="button-generate"
               >
-                {isPending ? <Spinner className="mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                {isPending ? "Generating..." : "Generate"}
+                {isBusy ? <Spinner className="mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                {isClarifying
+                  ? "Thinking of questions..."
+                  : isPending
+                    ? "Generating..."
+                    : askFirst
+                      ? "Ask me first"
+                      : "Generate"}
               </Button>
             </form>
           </Card.Content>
@@ -539,8 +652,23 @@ export default function Generate() {
 
         {/* Results panel */}
         <div ref={resultsTopRef} className="h-full">
-          {!generatedOutput && !isPending && <EmptyResults mode={mode} />}
-          {!generatedOutput && isPending && <LoadingResults />}
+          {clarifyQuestions && !generatedOutput && (
+            <ClarifyPanel
+              questions={clarifyQuestions}
+              answers={clarifyAnswers}
+              setAnswer={(id, v) => setClarifyAnswers((p) => ({ ...p, [id]: v }))}
+              otherToggles={clarifyOtherToggles}
+              setOtherToggle={(id, v) => setClarifyOtherToggles((p) => ({ ...p, [id]: v }))}
+              isPending={isPending}
+              allAnswered={allClarifyAnswered}
+              onContinue={() => submitClarifyAnswers(false)}
+              onSkip={() => submitClarifyAnswers(true)}
+              onCancel={cancelClarify}
+            />
+          )}
+          {!clarifyQuestions && !generatedOutput && isClarifying && <LoadingClarify />}
+          {!clarifyQuestions && !generatedOutput && !isBusy && <EmptyResults mode={mode} />}
+          {!clarifyQuestions && !generatedOutput && isPending && <LoadingResults />}
           {generatedOutput && (
             <Card className="overflow-hidden h-full flex flex-col rounded-2xl">
               <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-2">
@@ -909,6 +1037,203 @@ function LoadingResults() {
           ))}
         </div>
       </Card.Content>
+    </Card>
+  );
+}
+
+function LoadingClarify() {
+  return (
+    <Card className="h-full">
+      <Card.Content className="py-12 px-6 space-y-4 h-full">
+        <div className="flex items-center gap-3 text-sm" style={{ color: "var(--muted)" }}>
+          <Spinner className="h-4 w-4" />
+          Thinking of a few good questions for you...
+        </div>
+        <div className="space-y-3">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="rounded-md border p-4 space-y-2 animate-pulse"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <div className="h-3 w-2/3 rounded" style={{ background: "var(--default)" }} />
+              <div className="flex gap-2">
+                <div className="h-6 w-16 rounded-full" style={{ background: "var(--default)" }} />
+                <div className="h-6 w-20 rounded-full" style={{ background: "var(--default)" }} />
+                <div className="h-6 w-14 rounded-full" style={{ background: "var(--default)" }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card.Content>
+    </Card>
+  );
+}
+
+function ClarifyPanel({
+  questions,
+  answers,
+  setAnswer,
+  otherToggles,
+  setOtherToggle,
+  isPending,
+  allAnswered,
+  onContinue,
+  onSkip,
+  onCancel,
+}: {
+  questions: ClarifyQuestion[];
+  answers: Record<string, string>;
+  setAnswer: (id: string, v: string) => void;
+  otherToggles: Record<string, boolean>;
+  setOtherToggle: (id: string, v: boolean) => void;
+  isPending: boolean;
+  allAnswered: boolean;
+  onContinue: () => void;
+  onSkip: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Card className="overflow-hidden h-full flex flex-col rounded-2xl" data-testid="clarify-panel">
+      <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-2">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4" style={{ color: "var(--foreground)" }} />
+          <span className="text-sm font-semibold" style={{ color: "var(--foreground)" }}>
+            A few quick questions
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={isPending}
+          data-testid="button-clarify-cancel"
+          className="text-xs font-medium underline-offset-2 hover:underline disabled:opacity-50"
+          style={{ color: "var(--muted)" }}
+        >
+          Cancel
+        </button>
+      </div>
+      <p className="px-5 text-[13px]" style={{ color: "var(--muted)" }}>
+        Your answers go straight into the brief. Skip any you don't care about.
+      </p>
+      <div className="p-5 space-y-5 overflow-y-auto">
+        {questions.map((q, qi) => {
+          const value = answers[q.id] ?? "";
+          const isText = q.type === "text" || !q.options || q.options.length === 0;
+          const isChoiceOther = q.type === "choice_other";
+          const showOtherInput =
+            isChoiceOther &&
+            (otherToggles[q.id] === true ||
+              (value !== "" && !(q.options ?? []).includes(value)));
+          return (
+            <div key={q.id} data-testid={`clarify-q-${qi}`}>
+              <div className="text-sm font-medium mb-2" style={{ color: "var(--foreground)" }}>
+                <span style={{ color: "var(--muted)" }}>{qi + 1}.</span> {q.question}
+              </div>
+              {isText && (
+                <input
+                  type="text"
+                  value={value}
+                  onChange={(e) => setAnswer(q.id, e.target.value)}
+                  placeholder="Type your answer..."
+                  data-testid={`clarify-input-${qi}`}
+                  className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none"
+                  style={{
+                    background: "var(--field-background)",
+                    color: "var(--foreground)",
+                    borderColor: "var(--border)",
+                  }}
+                />
+              )}
+              {!isText && (
+                <div className="flex flex-wrap gap-2">
+                  {(q.options ?? []).map((opt) => {
+                    const selected = value === opt && !showOtherInput;
+                    return (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => {
+                          setAnswer(q.id, opt);
+                          setOtherToggle(q.id, false);
+                        }}
+                        data-testid={`clarify-opt-${qi}-${opt}`}
+                        className="rounded-full px-3 py-1.5 text-xs font-medium border transition"
+                        style={{
+                          background: selected ? "var(--foreground)" : "var(--surface)",
+                          color: selected ? "var(--background)" : "var(--foreground)",
+                          borderColor: selected ? "var(--foreground)" : "var(--border)",
+                        }}
+                      >
+                        {opt}
+                      </button>
+                    );
+                  })}
+                  {isChoiceOther && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtherToggle(q.id, true);
+                        if ((q.options ?? []).includes(value)) setAnswer(q.id, "");
+                      }}
+                      data-testid={`clarify-other-${qi}`}
+                      className="rounded-full px-3 py-1.5 text-xs font-medium border transition"
+                      style={{
+                        background: showOtherInput ? "var(--foreground)" : "var(--surface)",
+                        color: showOtherInput ? "var(--background)" : "var(--foreground)",
+                        borderColor: showOtherInput ? "var(--foreground)" : "var(--border)",
+                      }}
+                    >
+                      Other...
+                    </button>
+                  )}
+                </div>
+              )}
+              {!isText && showOtherInput && (
+                <input
+                  type="text"
+                  value={value}
+                  onChange={(e) => setAnswer(q.id, e.target.value)}
+                  placeholder="Type your own answer..."
+                  data-testid={`clarify-other-input-${qi}`}
+                  className="mt-2 w-full rounded-md border px-3 py-2 text-sm focus:outline-none"
+                  style={{
+                    background: "var(--field-background)",
+                    color: "var(--foreground)",
+                    borderColor: "var(--border)",
+                  }}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div
+        className="border-t px-5 py-4 flex flex-col-reverse sm:flex-row sm:items-center gap-3"
+        style={{ borderColor: "var(--border)" }}
+      >
+        <button
+          type="button"
+          onClick={onSkip}
+          disabled={isPending}
+          data-testid="button-clarify-skip"
+          className="text-xs font-medium underline-offset-2 hover:underline disabled:opacity-50 self-center sm:self-auto"
+          style={{ color: "var(--muted)" }}
+        >
+          Skip and generate
+        </button>
+        <Button
+          type="button"
+          variant="primary"
+          className="w-full sm:flex-1 h-10 rounded-lg text-sm font-medium"
+          onPress={onContinue}
+          isDisabled={isPending}
+          data-testid="button-clarify-continue"
+        >
+          {isPending ? <Spinner className="mr-2 h-4 w-4" /> : <Sparkles className="mr-2 h-4 w-4" />}
+          {isPending ? "Generating..." : allAnswered ? "Continue" : "Continue with what I have"}
+        </Button>
+      </div>
     </Card>
   );
 }

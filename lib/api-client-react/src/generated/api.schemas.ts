@@ -132,6 +132,11 @@ export interface ContentProfile {
 
 export type GenerationInputsExtras = { [key: string]: string };
 
+export type GenerationInputsClarifyAnswersItem = {
+  question: string;
+  answer: string;
+};
+
 export interface GenerationInputs {
   topic: string;
   /** @nullable */
@@ -147,12 +152,49 @@ export interface GenerationInputs {
   /** @nullable */
   transcript?: string | null;
   extras?: GenerationInputsExtras;
+  clarifyAnswers?: GenerationInputsClarifyAnswersItem[];
 }
 
 export interface GenerationOutput {
   hooks?: string[];
   scripts?: string[];
   adCopy?: string[];
+}
+
+export type ClarifyGenerationBodyMode =
+  (typeof ClarifyGenerationBodyMode)[keyof typeof ClarifyGenerationBodyMode];
+
+export const ClarifyGenerationBodyMode = {
+  hook: "hook",
+  hook_script: "hook_script",
+  hook_script_adcopy: "hook_script_adcopy",
+  script: "script",
+  adcopy: "adcopy",
+} as const;
+
+export interface ClarifyGenerationBody {
+  mode: ClarifyGenerationBodyMode;
+  inputs: GenerationInputs;
+}
+
+export type ClarifyQuestionType =
+  (typeof ClarifyQuestionType)[keyof typeof ClarifyQuestionType];
+
+export const ClarifyQuestionType = {
+  choice: "choice",
+  choice_other: "choice_other",
+  text: "text",
+} as const;
+
+export interface ClarifyQuestion {
+  id: string;
+  question: string;
+  type: ClarifyQuestionType;
+  options?: string[];
+}
+
+export interface ClarifyGenerationResponse {
+  questions: ClarifyQuestion[];
 }
 
 export type CreateGenerationBodyMode =

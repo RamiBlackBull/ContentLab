@@ -12,6 +12,14 @@ export interface GenerationInputs {
   cta?: string | null;
   transcript?: string | null;
   extras?: Record<string, string> | null;
+  clarifyAnswers?: Array<{ question: string; answer: string }> | null;
+}
+
+export interface ClarifyQuestion {
+  id: string;
+  question: string;
+  type: "choice" | "choice_other" | "text";
+  options?: string[];
 }
 
 export interface GenerationOutput {
@@ -132,6 +140,16 @@ function userPromptForComponent(
     lines.push("## Creator transcript / voice sample");
     lines.push(inputs.transcript);
   }
+  if (inputs.clarifyAnswers && inputs.clarifyAnswers.length > 0) {
+    lines.push("");
+    lines.push("## Creator answers to clarifying questions (use these to tailor the output)");
+    for (const qa of inputs.clarifyAnswers) {
+      if (qa.question && qa.answer) {
+        lines.push(`- Q: ${qa.question}`);
+        lines.push(`  A: ${qa.answer}`);
+      }
+    }
+  }
   lines.push("");
   if (c === "hook") {
     lines.push(`Generate exactly ${variations} distinct hook variations. Reply with JSON ONLY: {"hooks":[...]}`);
@@ -249,6 +267,100 @@ export async function refineOne(
     throw new Error("Model did not return a refined variation");
   }
   return out;
+}
+
+export async function clarifyBrief(
+  mode: string,
+  inputs: GenerationInputs,
+  profileContext = "",
+): Promise<ClarifyQuestion[]> {
+  const settings = await getSettings();
+  const components = MODE_COMPONENTS[mode] ?? ["hook"];
+  const compLabel = components
+    .map((c) => (c === "hook" ? "hooks" : c === "script" ? "scripts" : "ad copy"))
+    .join(", ");
+  const briefLines: string[] = [];
+  briefLines.push(`- Topic: ${inputs.topic}`);
+  if (inputs.audience) briefLines.push(`- Audience: ${inputs.audience}`);
+  if (inputs.platform) briefLines.push(`- Platform: ${inputs.platform}`);
+  if (inputs.tone) briefLines.push(`- Tone: ${inputs.tone}`);
+  if (inputs.length) briefLines.push(`- Desired length: ${inputs.length}`);
+  if (inputs.cta) briefLines.push(`- CTA: ${inputs.cta}`);
+  if (inputs.extras) {
+    for (const [k, v] of Object.entries(inputs.extras)) {
+      if (v) briefLines.push(`- ${k}: ${v}`);
+    }
+  }
+  if (inputs.transcript) {
+    briefLines.push(`- Source transcript snippet: ${inputs.transcript.slice(0, 400)}`);
+  }
+  const system = [
+    "You are a senior content strategist helping a creator sharpen a brief BEFORE generating short-form social content.",
+    "Your job: read the brief and produce 3 to 5 short, high-signal CLARIFYING QUESTIONS that would meaningfully change the output if answered.",
+    "Rules:",
+    "- Never ask anything already answered in the brief.",
+    "- Prefer concrete questions over vague ones (e.g. 'Which proof point is strongest?' beats 'Tell me more').",
+    "- Keep each question under 90 characters.",
+    "- Mix question formats. Use 'choice' (closed set), 'choice_other' (closed set with an Other text fallback), or 'text' (short free text).",
+    "- For 'choice' and 'choice_other', supply 3 to 5 short option labels (each under 32 chars).",
+    "- NEVER use em dashes. Use commas, parentheses, or hyphens instead.",
+    "Reply with JSON ONLY in this exact shape:",
+    '{"questions":[{"id":"q1","question":"...","type":"choice|choice_other|text","options":["..."]}]}',
+    "Omit the options field for 'text' type questions.",
+  ].join("\n");
+  const userLines: string[] = [];
+  if (profileContext) userLines.push(profileContext);
+  userLines.push(`## Generation target: ${compLabel}`);
+  userLines.push("");
+  userLines.push("## Brief so far");
+  userLines.push(...briefLines);
+  userLines.push("");
+  userLines.push("Produce the JSON now.");
+  const text = await callOnce(system, userLines.join("\n"), settings.model, 0.4, 2048);
+  const parsed = extractJson(text) as { questions?: unknown };
+  const arr = Array.isArray(parsed.questions) ? parsed.questions : [];
+  const out: ClarifyQuestion[] = [];
+  for (let i = 0; i < arr.length && out.length < 5; i++) {
+    const q = arr[i] as Record<string, unknown>;
+    if (!q || typeof q !== "object") continue;
+    const question = typeof q.question === "string" ? q.question.trim() : "";
+    const type = q.type === "choice" || q.type === "choice_other" || q.type === "text" ? q.type : "text";
+    if (!question) continue;
+    const id = typeof q.id === "string" && q.id ? q.id : `q${i + 1}`;
+    const cleaned: ClarifyQuestion = { id, question, type };
+    if (type !== "text" && Array.isArray(q.options)) {
+      const opts = q.options
+        .filter((o): o is string => typeof o === "string" && o.trim().length > 0)
+        .map((o) => o.trim())
+        .slice(0, 5);
+      if (opts.length >= 2) cleaned.options = opts;
+      else cleaned.type = "text";
+    }
+    out.push(cleaned);
+  }
+  if (out.length < 3) {
+    throw new Error("Model returned too few clarifying questions");
+  }
+  const trimmed = out.slice(0, 5);
+  const formats = new Set(trimmed.map((q) => q.type));
+  if (formats.size < 2) {
+    const target: ClarifyQuestion["type"] = trimmed[0].type === "text" ? "choice" : "text";
+    const swapIdx = trimmed.findIndex((q) => q.type !== target);
+    if (swapIdx >= 0) {
+      const q = trimmed[swapIdx];
+      if (target === "text") {
+        trimmed[swapIdx] = { id: q.id, question: q.question, type: "text" };
+      } else {
+        trimmed[swapIdx] = {
+          id: q.id,
+          question: q.question,
+          type: "choice",
+          options: ["Yes", "No", "Not sure"],
+        };
+      }
+    }
+  }
+  return trimmed;
 }
 
 export async function generate(

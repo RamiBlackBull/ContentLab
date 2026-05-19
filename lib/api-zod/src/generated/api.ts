@@ -183,6 +183,14 @@ export const ListGenerationsResponseItem = zod.object({
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
+    clarifyAnswers: zod
+      .array(
+        zod.object({
+          question: zod.string(),
+          answer: zod.string(),
+        }),
+      )
+      .optional(),
   }),
   output: zod.object({
     hooks: zod.array(zod.string()).optional(),
@@ -214,6 +222,14 @@ export const CreateGenerationBody = zod.object({
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
+    clarifyAnswers: zod
+      .array(
+        zod.object({
+          question: zod.string(),
+          answer: zod.string(),
+        }),
+      )
+      .optional(),
   }),
 });
 
@@ -238,6 +254,14 @@ export const GetGenerationResponse = zod.object({
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
+    clarifyAnswers: zod
+      .array(
+        zod.object({
+          question: zod.string(),
+          answer: zod.string(),
+        }),
+      )
+      .optional(),
   }),
   output: zod.object({
     hooks: zod.array(zod.string()).optional(),
@@ -283,6 +307,14 @@ export const UpdateGenerationVariationsResponse = zod.object({
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
+    clarifyAnswers: zod
+      .array(
+        zod.object({
+          question: zod.string(),
+          answer: zod.string(),
+        }),
+      )
+      .optional(),
   }),
   output: zod.object({
     hooks: zod.array(zod.string()).optional(),
@@ -321,6 +353,14 @@ export const RefineGenerationVariationResponse = zod.object({
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
+    clarifyAnswers: zod
+      .array(
+        zod.object({
+          question: zod.string(),
+          answer: zod.string(),
+        }),
+      )
+      .optional(),
   }),
   output: zod.object({
     hooks: zod.array(zod.string()).optional(),
@@ -328,6 +368,48 @@ export const RefineGenerationVariationResponse = zod.object({
     adCopy: zod.array(zod.string()).optional(),
   }),
   createdAt: zod.coerce.date(),
+});
+
+/**
+ * @summary Get AI clarifying questions for a brief before generating
+ */
+export const ClarifyGenerationBody = zod.object({
+  mode: zod.enum([
+    "hook",
+    "hook_script",
+    "hook_script_adcopy",
+    "script",
+    "adcopy",
+  ]),
+  inputs: zod.object({
+    topic: zod.string(),
+    audience: zod.string().nullish(),
+    platform: zod.string().nullish(),
+    tone: zod.string().nullish(),
+    length: zod.string().nullish(),
+    cta: zod.string().nullish(),
+    transcript: zod.string().nullish(),
+    extras: zod.record(zod.string(), zod.string()).optional(),
+    clarifyAnswers: zod
+      .array(
+        zod.object({
+          question: zod.string(),
+          answer: zod.string(),
+        }),
+      )
+      .optional(),
+  }),
+});
+
+export const ClarifyGenerationResponse = zod.object({
+  questions: zod.array(
+    zod.object({
+      id: zod.string(),
+      question: zod.string(),
+      type: zod.enum(["choice", "choice_other", "text"]),
+      options: zod.array(zod.string()).optional(),
+    }),
+  ),
 });
 
 /**
@@ -547,6 +629,14 @@ export const TestPromptBody = zod.object({
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
+    clarifyAnswers: zod
+      .array(
+        zod.object({
+          question: zod.string(),
+          answer: zod.string(),
+        }),
+      )
+      .optional(),
   }),
   variations: zod.number(),
 });
