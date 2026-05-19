@@ -232,6 +232,10 @@ export default function Generate() {
       }
       if (qa.length) inputs = { ...brief.inputs, clarifyAnswers: qa };
     }
+    setClarifyQuestions(null);
+    setClarifyAnswers({});
+    setClarifyOtherToggles({});
+    pendingBriefRef.current = null;
     runGenerate(brief.mode, inputs);
   };
 
