@@ -14,7 +14,6 @@ import {
   History as HistoryIcon,
   User as UserIcon,
   LogOut,
-  BookOpen,
   Sparkles,
   Menu,
   PanelLeftClose,
@@ -60,9 +59,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     });
   };
 
-  const adminBase =
-    (import.meta.env.BASE_URL || "/").replace(/\/$/, "") + "/admin";
-
   const initials = me?.user
     ? `${(me.user.firstName?.[0] ?? "").toUpperCase()}${(me.user.lastName?.[0] ?? "").toUpperCase()}` || "U"
     : "U";
@@ -91,7 +87,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       onToggleCollapse={() => setCollapsed((c) => !c)}
       onSignOut={handleSignOut}
       isSigningOut={logout.isPending}
-      adminBase={adminBase}
     />
   );
 
@@ -159,7 +154,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 onNavigate={() => setMobileOpen(false)}
                 onSignOut={handleSignOut}
                 isSigningOut={logout.isPending}
-                adminBase={adminBase}
               />
             </div>
           </Drawer.Dialog>
@@ -250,7 +244,6 @@ function SidebarInner({
   onToggleCollapse,
   onSignOut,
   isSigningOut,
-  adminBase,
 }: {
   collapsed: boolean;
   currentPath: string;
@@ -258,7 +251,6 @@ function SidebarInner({
   onToggleCollapse?: () => void;
   onSignOut: () => void;
   isSigningOut: boolean;
-  adminBase: string;
 }) {
   return (
     <div className="h-full flex flex-col">
@@ -319,14 +311,6 @@ function SidebarInner({
           paddingRight: collapsed ? 18 : 12,
         }}
       >
-        <FooterAction
-          icon={BookOpen}
-          label="Knowledge Center"
-          href={adminBase}
-          external
-          collapsed={collapsed}
-          testId="link-admin-console"
-        />
         <FooterAction
           icon={LogOut}
           label="Sign out"
