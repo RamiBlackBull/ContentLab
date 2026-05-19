@@ -165,6 +165,7 @@ export default function ContentProfilePage() {
         </Alert>
         <Button
           type="button"
+          className="!rounded-md"
           variant="primary"
           onPress={() => refetch()}
           data-testid="button-retry-profile"
@@ -262,6 +263,7 @@ export default function ContentProfilePage() {
                   />
                   <Button
                     type="button"
+          className="!rounded-md"
                     variant="ghost"
                     size="sm"
                     onPress={() => removeService(idx)}
@@ -293,6 +295,7 @@ export default function ContentProfilePage() {
             />
             <Button
               type="button"
+          className="!rounded-md"
               variant="secondary"
               size="sm"
               onPress={addService}
@@ -369,6 +372,7 @@ export default function ContentProfilePage() {
                   </div>
                   <Button
                     type="button"
+          className="!rounded-md"
                     variant="ghost"
                     size="sm"
                     onPress={() => removeLink(idx)}
@@ -409,6 +413,7 @@ export default function ContentProfilePage() {
             />
             <Button
               type="button"
+          className="!rounded-md"
               variant="secondary"
               size="sm"
               onPress={addLink}
@@ -431,6 +436,7 @@ export default function ContentProfilePage() {
         )}
         <Button
           type="button"
+          className="!rounded-md"
           variant="primary"
           onPress={handleSave}
           isDisabled={update.isPending}
