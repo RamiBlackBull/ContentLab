@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useGetContentProfile,
   useUpdateContentProfile,
@@ -8,6 +8,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, Card, Skeleton, Spinner } from "@heroui/react";
 import { useToast } from "@/hooks/use-toast";
+import { useRegisterUnsavedChanges } from "@/lib/unsaved-changes";
 import {
   Briefcase,
   Plus,
@@ -36,22 +37,30 @@ export default function ContentProfilePage() {
   const { toast } = useToast();
 
   const [form, setForm] = useState<ContentProfile>(EMPTY);
+  const [baseline, setBaseline] = useState<ContentProfile>(EMPTY);
   const [serviceDraft, setServiceDraft] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
 
   useEffect(() => {
     if (data) {
-      setForm({
+      const next: ContentProfile = {
         businessName: data.businessName ?? "",
         description: data.description ?? "",
         services: data.services ?? [],
         serviceAreas: data.serviceAreas ?? "",
         audience: data.audience ?? "",
         links: data.links ?? [],
-      });
+      };
+      setForm(next);
+      setBaseline(next);
     }
   }, [data]);
+
+  const isDirty = useMemo(
+    () => JSON.stringify(form) !== JSON.stringify(baseline),
+    [form, baseline],
+  );
 
   const isEmpty =
     !form.businessName &&
@@ -103,7 +112,7 @@ export default function ContentProfilePage() {
   const removeLink = (idx: number) =>
     setForm((p) => ({ ...p, links: p.links.filter((_, i) => i !== idx) }));
 
-  const handleSave = () => {
+  const saveProfile = async (opts?: { silent?: boolean }): Promise<ContentProfile> => {
     // Validate any URLs that ended up in the list.
     for (const l of form.links) {
       try {
@@ -114,30 +123,41 @@ export default function ContentProfilePage() {
           title: "Invalid link",
           description: `"${l.url}" is not a valid URL.`,
         });
-        return;
+        throw new Error("Invalid link");
       }
     }
-    update.mutate(
-      { data: form },
-      {
-        onSuccess: (res) => {
-          setForm(res);
-          queryClient.invalidateQueries({ queryKey: getGetContentProfileQueryKey() });
-          toast({
-            title: "Profile saved",
-            description: "Future generations will use this context.",
-          });
-        },
-        onError: (err) => {
-          toast({
-            variant: "destructive",
-            title: "Save failed",
-            description: (err instanceof Error ? err.message : null) || "An error occurred.",
-          });
-        },
-      },
-    );
+    try {
+      const res = await update.mutateAsync({ data: form });
+      setForm(res);
+      setBaseline(res);
+      queryClient.invalidateQueries({ queryKey: getGetContentProfileQueryKey() });
+      if (!opts?.silent) {
+        toast({
+          title: "Profile saved",
+          description: "Future generations will use this context.",
+        });
+      }
+      return res;
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "Save failed",
+        description: (err instanceof Error ? err.message : null) || "An error occurred.",
+      });
+      throw err;
+    }
   };
+
+  const handleSave = () => {
+    void saveProfile().catch(() => {
+      /* error already surfaced via toast */
+    });
+  };
+
+  useRegisterUnsavedChanges(isDirty, async () => {
+    // The nav guard shows its own green success toast; suppress this page's default toast.
+    await saveProfile({ silent: true });
+  });
 
   if (isLoading) {
     return (

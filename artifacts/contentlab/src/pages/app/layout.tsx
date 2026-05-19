@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { useGetMe, useLogout } from "@workspace/api-client-react";
 import { removeToken } from "@/lib/auth";
@@ -6,6 +6,7 @@ import {
   Avatar,
   Button,
   Drawer,
+  Modal,
   Spinner,
   Tooltip,
 } from "@heroui/react";
@@ -19,7 +20,14 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  AlertTriangle,
+  CheckCircle2,
 } from "lucide-react";
+import {
+  UnsavedChangesProvider,
+  useUnsavedChanges,
+} from "@/lib/unsaved-changes";
+import { useToast } from "@/hooks/use-toast";
 
 type NavItem = {
   label: string;
@@ -37,9 +45,47 @@ const NAV_ITEMS: NavItem[] = [
 const COLLAPSED_KEY = "bb:sidebar:collapsed";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
+  return (
+    <UnsavedChangesProvider>
+      <AppLayoutInner>{children}</AppLayoutInner>
+    </UnsavedChangesProvider>
+  );
+}
+
+function AppLayoutInner({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const { data: me, isLoading } = useGetMe();
   const logout = useLogout();
+  const { toast } = useToast();
+  const {
+    requestNavigate,
+    pending,
+    saveAndProceed,
+    discardAndProceed,
+    cancel,
+  } = useUnsavedChanges();
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSaveAndProceed = async () => {
+    setIsSaving(true);
+    const ok = await saveAndProceed();
+    setIsSaving(false);
+    if (ok) {
+      toast({
+        variant: "success",
+        title: "Everything has been updated",
+      });
+    }
+  };
+
+  const makeNavClickHandler = (href: string, after?: () => void) => {
+    return (e: ReactMouseEvent<HTMLAnchorElement>) => {
+      if (requestNavigate(() => setLocation(href))) {
+        e.preventDefault();
+      }
+      after?.();
+    };
+  };
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -53,12 +99,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }, [collapsed]);
 
   const handleSignOut = () => {
-    logout.mutate(undefined, {
-      onSettled: () => {
-        removeToken();
-        setLocation("~/");
-      },
-    });
+    const doSignOut = () => {
+      logout.mutate(undefined, {
+        onSettled: () => {
+          removeToken();
+          setLocation("~/");
+        },
+      });
+    };
+    if (!requestNavigate(doSignOut)) {
+      doSignOut();
+    }
   };
 
   const initials = me?.user
@@ -89,6 +140,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       onToggleCollapse={() => setCollapsed((c) => !c)}
       onSignOut={handleSignOut}
       isSigningOut={logout.isPending}
+      makeNavClickHandler={makeNavClickHandler}
     />
   );
 
@@ -156,6 +208,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 onNavigate={() => setMobileOpen(false)}
                 onSignOut={handleSignOut}
                 isSigningOut={logout.isPending}
+                makeNavClickHandler={makeNavClickHandler}
               />
             </div>
           </Drawer.Dialog>
@@ -235,7 +288,95 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+
+      <UnsavedChangesModal
+        open={pending !== null}
+        isSaving={isSaving}
+        onSave={handleSaveAndProceed}
+        onDiscard={discardAndProceed}
+        onCancel={cancel}
+      />
     </div>
+  );
+}
+
+function UnsavedChangesModal({
+  open,
+  isSaving,
+  onSave,
+  onDiscard,
+  onCancel,
+}: {
+  open: boolean;
+  isSaving: boolean;
+  onSave: () => void;
+  onDiscard: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal
+      isOpen={open}
+      onOpenChange={(next) => {
+        if (!next && !isSaving) onCancel();
+      }}
+    >
+      <Modal.Backdrop />
+      <Modal.Container placement="center" size="sm">
+        <Modal.Dialog aria-label="Unsaved changes">
+          <div
+            className="bb-theme p-6 space-y-5"
+            style={{ background: "var(--overlay)", color: "var(--foreground)" }}
+          >
+            <div className="flex items-start gap-3">
+              <span
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full shrink-0"
+                style={{
+                  background: "var(--default)",
+                  color: "var(--foreground)",
+                }}
+              >
+                <AlertTriangle className="h-5 w-5" />
+              </span>
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold leading-tight">
+                  You have unsaved changes
+                </h2>
+                <p className="text-sm" style={{ color: "var(--muted)" }}>
+                  Would you like to save your changes before leaving this page?
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <Button
+                variant="ghost"
+                className="!rounded-md h-10"
+                onPress={onDiscard}
+                isDisabled={isSaving}
+                data-testid="button-discard-changes"
+              >
+                Discard changes
+              </Button>
+              <Button
+                variant="primary"
+                className="!rounded-md h-10"
+                onPress={onSave}
+                isDisabled={isSaving}
+                data-testid="button-save-now"
+              >
+                {isSaving ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Spinner className="h-4 w-4" />
+                    Saving…
+                  </span>
+                ) : (
+                  "Yes, save now"
+                )}
+              </Button>
+            </div>
+          </div>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal>
   );
 }
 
@@ -243,9 +384,10 @@ function SidebarInner({
   collapsed,
   currentPath,
   onNavigate,
-  onToggleCollapse,
+  onToggleCollapse: _onToggleCollapse,
   onSignOut,
   isSigningOut,
+  makeNavClickHandler,
 }: {
   collapsed: boolean;
   currentPath: string;
@@ -253,6 +395,10 @@ function SidebarInner({
   onToggleCollapse?: () => void;
   onSignOut: () => void;
   isSigningOut: boolean;
+  makeNavClickHandler: (
+    href: string,
+    after?: () => void,
+  ) => (e: ReactMouseEvent<HTMLAnchorElement>) => void;
 }) {
   return (
     <div className="h-full flex flex-col">
@@ -268,7 +414,7 @@ function SidebarInner({
       >
         <Link
           href="/"
-          onClick={onNavigate}
+          onClick={makeNavClickHandler("/", onNavigate)}
           className="flex items-center gap-2 font-semibold tracking-tight"
           style={{ color: "var(--foreground)" }}
           data-testid="link-logo"
@@ -298,7 +444,7 @@ function SidebarInner({
               item={item}
               active={currentPath === item.href}
               collapsed={collapsed}
-              onNavigate={onNavigate}
+              onClick={makeNavClickHandler(item.href, onNavigate)}
             />
           ))}
         </ul>
@@ -330,18 +476,18 @@ function NavRow({
   item,
   active,
   collapsed,
-  onNavigate,
+  onClick,
 }: {
   item: NavItem;
   active: boolean;
   collapsed: boolean;
-  onNavigate?: () => void;
+  onClick?: (e: ReactMouseEvent<HTMLAnchorElement>) => void;
 }) {
   const Icon = item.icon;
   const inner = (
     <Link
       href={item.href}
-      onClick={onNavigate}
+      onClick={onClick}
       data-testid={`nav-${item.href.replace(/\//g, "-")}`}
       className="flex items-center gap-3 rounded-lg text-sm font-medium transition-colors"
       style={{
