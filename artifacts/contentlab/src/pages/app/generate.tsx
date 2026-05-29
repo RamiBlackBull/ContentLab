@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
+import { Link } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -44,6 +45,7 @@ import {
   Megaphone,
   Zap,
   Edit2,
+  X,
 } from "lucide-react";
 
 const formSchema = z.object({
@@ -88,10 +90,17 @@ export default function Generate() {
   const [variations, setVariations] = useState(3);
   const [generatedOutput, setGeneratedOutput] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<number | null>(null);
+  const [resultsMode, setResultsMode] = useState<CreateGenerationBodyMode | null>(null);
   const lastInputsRef = useRef<{ mode: CreateGenerationBodyMode; inputs: GenerationInputs } | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState("");
   const resultsTopRef = useRef<HTMLDivElement>(null);
+
+  // Source material ("Advanced options") expansion + inline validation
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [transcriptError, setTranscriptError] = useState(false);
+  const transcriptRef = useRef<HTMLTextAreaElement>(null);
+  const modeNeedsSource = mode === CreateGenerationBodyMode.adcopy;
 
   // "Ask me first" clarifying-questions flow
   const [askFirst, setAskFirst] = useState(false);
@@ -126,6 +135,7 @@ export default function Generate() {
         onSuccess: (res) => {
           setGeneratedOutput(res.output);
           setGenerationId(res.id);
+          setResultsMode(targetMode);
           setClarifyQuestions(null);
           setClarifyAnswers({});
           setClarifyOtherToggles({});
@@ -158,11 +168,12 @@ export default function Generate() {
 
   const onSubmit = (values: FormValues) => {
     if (mode === CreateGenerationBodyMode.adcopy && !(values.transcript ?? "").trim()) {
-      toast({
-        variant: "destructive",
-        title: "Transcript required",
-        description: "Ad-copy mode needs source material to work with.",
-      });
+      setAdvancedOpen(true);
+      setTranscriptError(true);
+      setTimeout(() => {
+        transcriptRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        transcriptRef.current?.focus();
+      }, 80);
       return;
     }
     for (const f of genFields) {
@@ -244,6 +255,36 @@ export default function Generate() {
     setClarifyAnswers({});
     setClarifyOtherToggles({});
     pendingBriefRef.current = null;
+  };
+
+  const handleModeChange = (next: CreateGenerationBodyMode) => {
+    if (next === mode) return;
+    setMode(next);
+    setTranscriptError(false);
+    // Surface the required source field as soon as a source-needing mode is picked.
+    if (next === CreateGenerationBodyMode.adcopy) setAdvancedOpen(true);
+  };
+
+  const handleStartOver = () => {
+    form.reset({
+      topic: "",
+      audience: "",
+      platform: "TikTok",
+      tone: "",
+      length: "Short",
+      cta: "",
+      transcript: "",
+    });
+    setExtras({});
+    setVariations(3);
+    setGeneratedOutput(null);
+    setGenerationId(null);
+    setResultsMode(null);
+    lastInputsRef.current = null;
+    setVariationIdx({});
+    setTranscriptError(false);
+    setAdvancedOpen(false);
+    cancelClarify();
   };
 
   const handleMoreVariations = () => {
@@ -438,6 +479,9 @@ export default function Generate() {
   );
   const platform = watch("platform") || "TikTok";
   const length = watch("length") || "Short";
+  const modeMismatch =
+    !!generatedOutput && resultsMode !== null && resultsMode !== mode;
+  const showLoadingResults = isPending && (modeMismatch || !generatedOutput);
 
   return (
     <div className="space-y-6 pb-12">
@@ -488,7 +532,7 @@ export default function Generate() {
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setMode(m.id as CreateGenerationBodyMode)}
+              onClick={() => handleModeChange(m.id as CreateGenerationBodyMode)}
               data-testid={`button-mode-${m.id}`}
               className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-all"
               style={{
@@ -563,12 +607,26 @@ export default function Generate() {
                 />
               </div>
 
-              <Disclosure>
+              {modeNeedsSource && (
+                <Alert status="warning">
+                  <Alert.Indicator>
+                    <AlertCircle className="h-5 w-5" />
+                  </Alert.Indicator>
+                  <Alert.Content>
+                    <Alert.Title>Ad Copy needs source material</Alert.Title>
+                    <Alert.Description>
+                      Add a transcript or notes below so the AI has something to write from.
+                    </Alert.Description>
+                  </Alert.Content>
+                </Alert>
+              )}
+
+              <Disclosure isExpanded={advancedOpen} onExpandedChange={setAdvancedOpen}>
                 <Disclosure.Heading>
                   <Disclosure.Trigger className="flex w-full items-center justify-between rounded-md border border-dashed px-3 py-2 text-sm transition" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
                     <span>
                       Advanced options
-                      {mode === CreateGenerationBodyMode.adcopy && (
+                      {modeNeedsSource && (
                         <span style={{ color: "var(--danger)" }}> *</span>
                       )}
                     </span>
@@ -592,10 +650,35 @@ export default function Generate() {
                       <input type="text" placeholder="e.g. Click link in bio" data-testid="input-cta" className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("cta")} />
                     </div>
                     <div>
-                      <FieldLabel small required={mode === CreateGenerationBodyMode.adcopy}>
+                      <FieldLabel small required={modeNeedsSource}>
                         Source transcript / notes
                       </FieldLabel>
-                      <textarea rows={4} placeholder="Paste a transcript, blog post, or notes to use as source material..." data-testid="textarea-transcript" className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none resize-y" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("transcript")} />
+                      <textarea
+                        rows={4}
+                        placeholder="Paste a transcript, blog post, or notes to use as source material..."
+                        data-testid="textarea-transcript"
+                        className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 resize-y transition"
+                        style={{
+                          background: "var(--field-background)",
+                          color: "var(--foreground)",
+                          borderColor: transcriptError ? "var(--danger)" : "var(--border)",
+                          boxShadow: transcriptError ? "0 0 0 2px var(--danger)" : undefined,
+                        }}
+                        {...register("transcript", {
+                          onChange: () => {
+                            if (transcriptError) setTranscriptError(false);
+                          },
+                        })}
+                        ref={(el) => {
+                          register("transcript").ref(el);
+                          transcriptRef.current = el;
+                        }}
+                      />
+                      {transcriptError && (
+                        <p className="text-xs mt-1.5" style={{ color: "var(--danger)" }}>
+                          Ad Copy needs source material. Paste a transcript or notes here to continue.
+                        </p>
+                      )}
                     </div>
                     {genFields.map((f) => (
                       <DynamicGenField
@@ -679,8 +762,11 @@ export default function Generate() {
           )}
           {!clarifyQuestions && !generatedOutput && isClarifying && <LoadingClarify />}
           {!clarifyQuestions && !generatedOutput && !isBusy && <EmptyResults mode={mode} />}
-          {!clarifyQuestions && !generatedOutput && isPending && <LoadingResults />}
-          {generatedOutput && (
+          {!clarifyQuestions && showLoadingResults && <LoadingResults />}
+          {!clarifyQuestions && !showLoadingResults && generatedOutput && modeMismatch && (
+            <ModeSwitchedPanel mode={mode} onGenerate={() => handleSubmit(onSubmit)()} />
+          )}
+          {!clarifyQuestions && generatedOutput && !modeMismatch && (
             <Card className="overflow-hidden h-full flex flex-col rounded-2xl">
               <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-2">
                 <div className="flex items-center gap-2">
@@ -711,6 +797,17 @@ export default function Generate() {
                   >
                     {isPending ? <Spinner className="mr-1.5 h-3.5 w-3.5" /> : <RotateCw className="mr-1.5 h-3.5 w-3.5" />}
                     Regenerate
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStartOver}
+                    disabled={isPending}
+                    data-testid="button-start-over"
+                    className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed border"
+                    style={{ background: "transparent", color: "var(--muted)", borderColor: "var(--border)" }}
+                  >
+                    <X className="mr-1.5 h-3.5 w-3.5" />
+                    Start over
                   </button>
                 </div>
               </div>
@@ -1021,6 +1118,46 @@ function EmptyResults({ mode }: { mode: CreateGenerationBodyMode }) {
           </span>
           . Each variation is editable and copyable in one click.
         </p>
+      </Card.Content>
+    </Card>
+  );
+}
+
+function ModeSwitchedPanel({
+  mode,
+  onGenerate,
+}: {
+  mode: CreateGenerationBodyMode;
+  onGenerate: () => void;
+}) {
+  const label = MODES.find((m) => m.id === mode)?.label ?? "content";
+  return (
+    <Card className="border-dashed h-full">
+      <Card.Content className="flex flex-col items-center justify-center text-center py-16 px-6 h-full">
+        <div
+          className="rounded-full p-4 mb-4"
+          style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+        >
+          <RotateCw className="h-8 w-8" />
+        </div>
+        <h3 className="text-lg font-semibold">You switched to {label}</h3>
+        <p className="text-sm mt-2 max-w-sm" style={{ color: "var(--muted)" }}>
+          Hit Generate to create {label.toLowerCase()} from what you have entered.
+          Your previous results are safe in{" "}
+          <Link href="/app/history" className="font-medium underline" style={{ color: "var(--foreground)" }}>
+            History
+          </Link>
+          .
+        </p>
+        <Button
+          variant="primary"
+          className="mt-5 rounded-lg"
+          onPress={onGenerate}
+          data-testid="button-generate-switched"
+        >
+          <Sparkles className="mr-2 h-4 w-4" />
+          Generate {label}
+        </Button>
       </Card.Content>
     </Card>
   );
