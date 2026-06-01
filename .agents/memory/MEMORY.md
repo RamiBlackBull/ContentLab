@@ -1,0 +1,2 @@
+- [ContentLab auth architecture](auth-architecture.md) — two separate user/admin auth systems + revocable super-admin bridge; authorize by flag not email, keep bridged sessions live-checked.
+- [API codegen & lib rebuild order](monorepo-codegen.md) — run api-spec codegen after spec changes; run `typecheck:libs` after lib/db schema edits or api-server sees stale types.

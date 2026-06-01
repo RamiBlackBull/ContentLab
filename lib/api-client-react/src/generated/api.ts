@@ -18,6 +18,7 @@ import type {
 
 import type {
   AdminAccount,
+  AdminBridgeResponse,
   AdminMeResponse,
   AuthResponse,
   ChangePasswordBody,
@@ -607,6 +608,87 @@ export function useGetMe<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Exchange a super-admin user session for an admin session token
+ */
+export const getAdminBridgeUrl = () => {
+  return `/api/auth/admin-bridge`;
+};
+
+export const adminBridge = async (
+  options?: RequestInit,
+): Promise<AdminBridgeResponse> => {
+  return customFetch<AdminBridgeResponse>(getAdminBridgeUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getAdminBridgeMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminBridge>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminBridge>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["adminBridge"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminBridge>>,
+    void
+  > = () => {
+    return adminBridge(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminBridgeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof adminBridge>>
+>;
+
+export type AdminBridgeMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Exchange a super-admin user session for an admin session token
+ */
+export const useAdminBridge = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminBridge>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof adminBridge>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getAdminBridgeMutationOptions(options));
+};
 
 /**
  * @summary Get the current user's content profile (business knowledge for the AI)

@@ -23,9 +23,12 @@ export async function createUserSession(userId: number): Promise<string> {
   return token;
 }
 
-export async function createAdminSession(adminId: number): Promise<string> {
+export async function createAdminSession(
+  adminId: number,
+  bridgedFromUserId?: number,
+): Promise<string> {
   const token = generateToken();
-  await db.insert(sessionsTable).values({ token, adminId });
+  await db.insert(sessionsTable).values({ token, adminId, bridgedFromUserId });
   return token;
 }
 
@@ -107,6 +110,18 @@ export async function requireAdmin(
     res.status(401).json({ error: "Admin not found" });
     return;
   }
+  // Sessions minted via the super-admin bridge stay tied to the originating
+  // user: revoke admin access immediately if that user loses super-admin status.
+  if (session.bridgedFromUserId != null) {
+    const [bridgedUser] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, session.bridgedFromUserId));
+    if (!bridgedUser || !bridgedUser.isSuperAdmin) {
+      res.status(401).json({ error: "Invalid admin session" });
+      return;
+    }
+  }
   (req as AuthedAdminRequest).admin = admin;
   (req as AuthedAdminRequest).sessionToken = token;
   next();
@@ -119,5 +134,6 @@ export function publicUser(user: User) {
     lastName: user.lastName,
     email: user.email,
     businessName: user.businessName,
+    isSuperAdmin: user.isSuperAdmin,
   };
 }

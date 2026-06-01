@@ -13,4 +13,5 @@ export interface UserPublic {
   email: string;
   /** @nullable */
   businessName?: string | null;
+  isSuperAdmin: boolean;
 }

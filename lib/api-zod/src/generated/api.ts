@@ -67,6 +67,7 @@ export const SsoMarketplaceResponse = zod.object({
     lastName: zod.string(),
     email: zod.string(),
     businessName: zod.string().nullish(),
+    isSuperAdmin: zod.boolean(),
   }),
 });
 
@@ -86,6 +87,7 @@ export const LoginResponse = zod.object({
     lastName: zod.string(),
     email: zod.string(),
     businessName: zod.string().nullish(),
+    isSuperAdmin: zod.boolean(),
   }),
 });
 
@@ -99,6 +101,7 @@ export const GetMeResponse = zod.object({
     lastName: zod.string(),
     email: zod.string(),
     businessName: zod.string().nullish(),
+    isSuperAdmin: zod.boolean(),
   }),
   quota: zod.object({
     trialStartedAt: zod.coerce.date(),
@@ -116,6 +119,13 @@ export const GetMeResponse = zod.object({
       .nullish(),
     upgradeUrl: zod.string(),
   }),
+});
+
+/**
+ * @summary Exchange a super-admin user session for an admin session token
+ */
+export const AdminBridgeResponse = zod.object({
+  token: zod.string(),
 });
 
 /**
@@ -443,6 +453,7 @@ export const AdminSsoMarketplaceResponse = zod.object({
     lastName: zod.string(),
     email: zod.string(),
     businessName: zod.string().nullish(),
+    isSuperAdmin: zod.boolean(),
   }),
 });
 
@@ -462,6 +473,7 @@ export const AdminLoginResponse = zod.object({
     lastName: zod.string(),
     email: zod.string(),
     businessName: zod.string().nullish(),
+    isSuperAdmin: zod.boolean(),
   }),
 });
 

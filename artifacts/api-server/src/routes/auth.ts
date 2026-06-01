@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
-import { db, usersTable } from "@workspace/db";
+import { db, usersTable, adminsTable } from "@workspace/db";
 import {
   SignupTrialBody,
   LoginBody,
@@ -8,8 +8,10 @@ import {
 } from "@workspace/api-zod";
 import { readContentProfile, writeContentProfile } from "../lib/contentProfile";
 import {
+  createAdminSession,
   createUserSession,
   destroySession,
+  generateToken,
   hashPassword,
   publicUser,
   requireUser,
@@ -103,6 +105,38 @@ router.post("/auth/logout", requireUser, async (req, res): Promise<void> => {
     await destroySession(auth.slice(7));
   }
   res.sendStatus(204);
+});
+
+router.post("/auth/admin-bridge", requireUser, async (req, res): Promise<void> => {
+  const user = req.user!;
+  if (!user.isSuperAdmin) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  const email = user.email.toLowerCase();
+  let [admin] = await db
+    .select()
+    .from(adminsTable)
+    .where(eq(adminsTable.email, email));
+  if (!admin) {
+    const passwordHash = await hashPassword(generateToken() + generateToken());
+    // onConflictDoNothing keeps concurrent first-time bridges race-safe: one
+    // insert wins, the rest no-op, then everyone re-selects the same row.
+    await db
+      .insert(adminsTable)
+      .values({
+        email,
+        name: `${user.firstName} ${user.lastName}`.trim() || user.email,
+        passwordHash,
+      })
+      .onConflictDoNothing();
+    [admin] = await db
+      .select()
+      .from(adminsTable)
+      .where(eq(adminsTable.email, email));
+  }
+  const token = await createAdminSession(admin!.id, user.id);
+  res.json({ token });
 });
 
 router.get("/auth/me", requireUser, async (req, res): Promise<void> => {

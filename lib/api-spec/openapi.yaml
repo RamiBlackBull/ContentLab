@@ -141,6 +141,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /auth/admin-bridge:
+    post:
+      operationId: adminBridge
+      tags: [auth]
+      summary: Exchange a super-admin user session for an admin session token
+      responses:
+        "200":
+          description: Admin session token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminBridgeResponse"
+        "401":
+          description: Not logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Not a super admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /me/content-profile:
     get:
       operationId: getContentProfile
@@ -979,7 +1004,14 @@ components:
         email: { type: string }
         businessName:
           type: ["string", "null"]
-      required: [id, firstName, lastName, email]
+        isSuperAdmin: { type: boolean }
+      required: [id, firstName, lastName, email, isSuperAdmin]
+
+    AdminBridgeResponse:
+      type: object
+      properties:
+        token: { type: string }
+      required: [token]
 
     MeResponse:
       type: object

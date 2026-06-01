@@ -7,6 +7,7 @@
  */
 
 export * from "./adminAccount";
+export * from "./adminBridgeResponse";
 export * from "./adminMeResponse";
 export * from "./authResponse";
 export * from "./changePasswordBody";

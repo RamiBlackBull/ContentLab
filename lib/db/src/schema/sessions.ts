@@ -4,6 +4,7 @@ export const sessionsTable = pgTable("sessions", {
   token: text("token").primaryKey(),
   userId: integer("user_id"),
   adminId: integer("admin_id"),
+  bridgedFromUserId: integer("bridged_from_user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

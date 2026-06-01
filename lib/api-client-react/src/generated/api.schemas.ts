@@ -80,11 +80,16 @@ export interface UserPublic {
   email: string;
   /** @nullable */
   businessName?: string | null;
+  isSuperAdmin: boolean;
 }
 
 export interface AuthResponse {
   token: string;
   user: UserPublic;
+}
+
+export interface AdminBridgeResponse {
+  token: string;
 }
 
 /**

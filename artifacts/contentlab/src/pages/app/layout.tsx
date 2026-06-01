@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Link, useLocation } from "wouter";
-import { useGetMe, useLogout } from "@workspace/api-client-react";
-import { removeToken } from "@/lib/auth";
+import { useGetMe, useLogout, useAdminBridge } from "@workspace/api-client-react";
+import { removeToken, setAdminToken, removeAdminToken } from "@/lib/auth";
 import {
   Avatar,
   Button,
@@ -21,6 +21,7 @@ import {
   PanelLeftOpen,
   AlertTriangle,
   CheckCircle2,
+  Shield,
 } from "lucide-react";
 import {
   UnsavedChangesProvider,
@@ -55,7 +56,30 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
   const [location, setLocation] = useLocation();
   const { data: me, isLoading } = useGetMe();
   const logout = useLogout();
+  const adminBridge = useAdminBridge();
   const { toast } = useToast();
+
+  const handleOpenAdmin = () => {
+    const go = () => {
+      adminBridge.mutate(undefined, {
+        onSuccess: (res) => {
+          setAdminToken(res.token);
+          window.location.assign(
+            `${import.meta.env.BASE_URL.replace(/\/$/, "")}/admin`,
+          );
+        },
+        onError: () => {
+          toast({
+            variant: "destructive",
+            title: "Couldn't open the admin dashboard",
+          });
+        },
+      });
+    };
+    if (!requestNavigate(go)) {
+      go();
+    }
+  };
   const {
     requestNavigate,
     pending,
@@ -102,6 +126,7 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
       logout.mutate(undefined, {
         onSettled: () => {
           removeToken();
+          removeAdminToken();
           setLocation("~/");
         },
       });
@@ -131,6 +156,8 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
     } as const;
   })();
 
+  const isSuperAdmin = !!me?.user?.isSuperAdmin;
+
   const sidebarContent = (
     <SidebarInner
       collapsed={collapsed}
@@ -140,6 +167,9 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
       onSignOut={handleSignOut}
       isSigningOut={logout.isPending}
       makeNavClickHandler={makeNavClickHandler}
+      isSuperAdmin={isSuperAdmin}
+      onOpenAdmin={handleOpenAdmin}
+      isOpeningAdmin={adminBridge.isPending}
     />
   );
 
@@ -208,6 +238,9 @@ function AppLayoutInner({ children }: { children: ReactNode }) {
                 onSignOut={handleSignOut}
                 isSigningOut={logout.isPending}
                 makeNavClickHandler={makeNavClickHandler}
+                isSuperAdmin={isSuperAdmin}
+                onOpenAdmin={handleOpenAdmin}
+                isOpeningAdmin={adminBridge.isPending}
               />
             </div>
           </Drawer.Dialog>
@@ -431,6 +464,9 @@ function SidebarInner({
   onSignOut,
   isSigningOut,
   makeNavClickHandler,
+  isSuperAdmin,
+  onOpenAdmin,
+  isOpeningAdmin,
 }: {
   collapsed: boolean;
   currentPath: string;
@@ -442,6 +478,9 @@ function SidebarInner({
     href: string,
     after?: () => void,
   ) => (e: ReactMouseEvent<HTMLAnchorElement>) => void;
+  isSuperAdmin: boolean;
+  onOpenAdmin: () => void;
+  isOpeningAdmin: boolean;
 }) {
   return (
     <div className="h-full flex flex-col">
@@ -502,6 +541,16 @@ function SidebarInner({
           paddingRight: collapsed ? 18 : 12,
         }}
       >
+        {isSuperAdmin && (
+          <FooterAction
+            icon={Shield}
+            label="Admin dashboard"
+            collapsed={collapsed}
+            onPress={onOpenAdmin}
+            loading={isOpeningAdmin}
+            testId="button-open-admin"
+          />
+        )}
         <FooterAction
           icon={LogOut}
           label="Sign out"
