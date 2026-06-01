@@ -557,22 +557,100 @@ export const ListUsersResponse = zod.array(ListUsersResponseItem);
 /**
  * @summary Aggregate usage analytics
  */
+export const GetUsageStatsQueryParams = zod.object({
+  start: zod
+    .date()
+    .optional()
+    .describe(
+      "Inclusive ISO start of the selected period. Omit both start and end for all-time (Maximum).",
+    ),
+  end: zod
+    .date()
+    .optional()
+    .describe(
+      "Exclusive ISO end of the selected period. Omit both start and end for all-time (Maximum).",
+    ),
+  tzOffset: zod.coerce
+    .number()
+    .optional()
+    .describe(
+      "Client timezone offset in minutes as returned by Date.getTimezoneOffset() (UTC = local + offset). Used to align time-series buckets and labels to the admin's local day. Defaults to 0 (UTC).",
+    ),
+});
+
 export const GetUsageStatsResponse = zod.object({
-  totalUsers: zod.number(),
-  totalGenerations: zod.number(),
-  activeTrialUsers: zod.number(),
-  subscribedUsers: zod.number(),
+  totalUsers: zod
+    .number()
+    .describe(
+      "All-time cumulative user count, independent of the selected period.",
+    ),
+  subscribedUsers: zod
+    .number()
+    .describe(
+      "All-time cumulative subscriber count, independent of the selected period.",
+    ),
   conversionRate: zod
     .number()
     .describe(
-      "subscribedUsers \/ totalUsers as a percentage (0-100, one decimal)",
+      "All-time subscribedUsers \/ totalUsers as a percentage (0-100, one decimal).",
     ),
-  generationsLast7Days: zod.array(
-    zod.object({
-      date: zod.string(),
-      count: zod.number(),
-    }),
-  ),
+  hasComparison: zod
+    .boolean()
+    .describe(
+      "True when a prior equal-length period exists (false for the all-time\/Maximum view).",
+    ),
+  seriesGranularity: zod
+    .enum(["hour", "day", "week", "month"])
+    .describe(
+      "Bucket size of the generations time-series for the selected period.",
+    ),
+  metrics: zod.object({
+    newUsers: zod
+      .object({
+        current: zod.number(),
+        previous: zod.number(),
+      })
+      .describe(
+        "A period metric paired with the immediately preceding equal-length period for comparison.",
+      ),
+    generations: zod
+      .object({
+        current: zod.number(),
+        previous: zod.number(),
+      })
+      .describe(
+        "A period metric paired with the immediately preceding equal-length period for comparison.",
+      ),
+    trialsStarted: zod
+      .object({
+        current: zod.number(),
+        previous: zod.number(),
+      })
+      .describe(
+        "A period metric paired with the immediately preceding equal-length period for comparison.",
+      ),
+    newSubscriptions: zod
+      .object({
+        current: zod.number(),
+        previous: zod.number(),
+      })
+      .describe(
+        "A period metric paired with the immediately preceding equal-length period for comparison.",
+      )
+      .describe(
+        "Currently-subscribed users whose signup date falls in the period. Signup date is used as a proxy because there is no dedicated subscription timestamp.",
+      ),
+  }),
+  series: zod
+    .array(
+      zod.object({
+        label: zod.string(),
+        count: zod.number(),
+      }),
+    )
+    .describe(
+      "Generations bucketed across the selected period, including empty buckets.",
+    ),
   topPlatforms: zod.array(
     zod.object({
       platform: zod.string(),

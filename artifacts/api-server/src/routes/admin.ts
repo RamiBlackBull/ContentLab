@@ -1,6 +1,7 @@
 import { Router, type IRouter, type RequestHandler } from "express";
 import multer from "multer";
-import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne, sql, type SQL } from "drizzle-orm";
+import { type AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   db,
   adminsTable,
@@ -279,44 +280,151 @@ router.get("/admin/users", async (_req, res): Promise<void> => {
   );
 });
 
-router.get("/admin/usage", async (_req, res): Promise<void> => {
-  const [{ totalUsers }] = await db
-    .select({ totalUsers: sql<number>`count(*)::int` })
-    .from(usersTable);
-  const [{ totalGenerations }] = await db
-    .select({ totalGenerations: sql<number>`count(*)::int` })
-    .from(generationsTable);
-  const [{ subscribedUsers }] = await db
-    .select({ subscribedUsers: sql<number>`count(*)::int` })
-    .from(usersTable)
-    .where(eq(usersTable.hasSubscription, true));
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  const [{ activeTrialUsers }] = await db
-    .select({ activeTrialUsers: sql<number>`count(*)::int` })
-    .from(usersTable)
-    .where(
-      and(
-        eq(usersTable.hasSubscription, false),
-        gte(usersTable.trialStartedAt, sevenDaysAgo),
-      ),
-    );
+type Granularity = "hour" | "day" | "week" | "month";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
 
-  const last7 = await db
+function parseQueryDate(v: unknown): Date | null {
+  if (typeof v !== "string" || !v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function pickGranularity(spanMs: number): Granularity {
+  if (spanMs <= 2 * DAY_MS) return "hour";
+  if (spanMs <= 31 * DAY_MS) return "day";
+  if (spanMs <= 180 * DAY_MS) return "week";
+  return "month";
+}
+
+// All bucketing happens in the admin's local wall-clock space. The client sends
+// the UTC instants for the selected range plus its timezone offset (minutes, per
+// Date.getTimezoneOffset(), where UTC = local + offset). We shift instants by the
+// offset so that day/hour/month boundaries align to the local calendar the admin
+// actually sees, then shift back to real UTC instants for querying.
+function truncateBucket(realMs: number, g: Granularity, offMs: number): number {
+  const loc = new Date(realMs - offMs);
+  const y = loc.getUTCFullYear();
+  const mo = loc.getUTCMonth();
+  const day = loc.getUTCDate();
+  if (g === "hour") return Date.UTC(y, mo, day, loc.getUTCHours()) + offMs;
+  if (g === "month") return Date.UTC(y, mo, 1) + offMs;
+  // day and week both align to local midnight (weeks step in 7-day increments).
+  return Date.UTC(y, mo, day) + offMs;
+}
+
+function nextBucket(startMs: number, g: Granularity, offMs: number): number {
+  if (g === "hour") return startMs + HOUR_MS;
+  if (g === "day") return startMs + DAY_MS;
+  if (g === "week") return startMs + 7 * DAY_MS;
+  const loc = new Date(startMs - offMs);
+  return Date.UTC(loc.getUTCFullYear(), loc.getUTCMonth() + 1, 1) + offMs;
+}
+
+function bucketLabel(startMs: number, g: Granularity, offMs: number): string {
+  const loc = new Date(startMs - offMs);
+  if (g === "hour") return `${String(loc.getUTCHours()).padStart(2, "0")}:00`;
+  if (g === "month") return `${MONTHS[loc.getUTCMonth()]} ${loc.getUTCFullYear()}`;
+  return `${MONTHS[loc.getUTCMonth()]} ${loc.getUTCDate()}`;
+}
+
+router.get("/admin/usage", async (req, res): Promise<void> => {
+  const countUsers = async (where?: SQL): Promise<number> => {
+    const base = db.select({ c: sql<number>`count(*)::int` }).from(usersTable);
+    const [row] = where ? await base.where(where) : await base;
+    return row?.c ?? 0;
+  };
+  const countGens = async (where?: SQL): Promise<number> => {
+    const base = db.select({ c: sql<number>`count(*)::int` }).from(generationsTable);
+    const [row] = where ? await base.where(where) : await base;
+    return row?.c ?? 0;
+  };
+
+  // All-time cumulative figures, independent of the selected period.
+  const totalU = await countUsers();
+  const subbed = await countUsers(eq(usersTable.hasSubscription, true));
+  const conversionRate = totalU > 0 ? Math.round((subbed / totalU) * 1000) / 10 : 0;
+
+  // Resolve the selected period. Both start and end must be present and valid;
+  // otherwise we serve the all-time ("Maximum") view with no comparison.
+  let start = parseQueryDate(req.query.start);
+  let end = parseQueryDate(req.query.end);
+  if (!start || !end || end <= start) {
+    start = null;
+    end = null;
+  }
+
+  // Client timezone offset (minutes, per Date.getTimezoneOffset()) so buckets and
+  // labels align to the admin's local calendar. Defaults to UTC when absent.
+  const tzRaw = Number(req.query.tzOffset);
+  const offMs = Number.isFinite(tzRaw) ? tzRaw * 60_000 : 0;
+
+  const now = new Date();
+  let winStart: Date;
+  let winEnd: Date;
+  let hasComparison = false;
+  let prevStart: Date | null = null;
+  let prevEnd: Date | null = null;
+
+  if (start && end) {
+    winStart = start;
+    winEnd = end;
+    const durationMs = end.getTime() - start.getTime();
+    prevEnd = new Date(start.getTime());
+    prevStart = new Date(start.getTime() - durationMs);
+    hasComparison = true;
+  } else {
+    const [{ minAt }] = await db
+      .select({ minAt: sql<Date | null>`min(${generationsTable.createdAt})` })
+      .from(generationsTable);
+    winStart = minAt ? new Date(minAt) : now;
+    winEnd = new Date(now.getTime() + 1000);
+  }
+
+  // In-range generations drive the period count, time-series, and breakdowns.
+  const inRangeGens = await db
     .select({
-      date: sql<string>`to_char(${generationsTable.createdAt}::date, 'YYYY-MM-DD')`,
-      count: sql<number>`count(*)::int`,
+      createdAt: generationsTable.createdAt,
+      mode: generationsTable.mode,
+      inputs: generationsTable.inputs,
     })
     .from(generationsTable)
-    .where(gte(generationsTable.createdAt, sevenDaysAgo))
-    .groupBy(sql`${generationsTable.createdAt}::date`)
-    .orderBy(sql`${generationsTable.createdAt}::date`);
+    .where(and(gte(generationsTable.createdAt, winStart), lt(generationsTable.createdAt, winEnd)));
 
-  const allGens = await db.select().from(generationsTable);
+  // Build a continuous time-series (including empty buckets).
+  const granularity = pickGranularity(winEnd.getTime() - winStart.getTime());
+  const bucketStarts: number[] = [];
+  let cursor = truncateBucket(winStart.getTime(), granularity, offMs);
+  const winEndMs = winEnd.getTime();
+  while (cursor < winEndMs && bucketStarts.length < 5000) {
+    bucketStarts.push(cursor);
+    cursor = nextBucket(cursor, granularity, offMs);
+  }
+  if (bucketStarts.length === 0) bucketStarts.push(truncateBucket(winStart.getTime(), granularity, offMs));
+  const bucketCounts = new Array<number>(bucketStarts.length).fill(0);
+  const firstBucket = bucketStarts[0]!;
+  const stepMs = granularity === "hour" ? HOUR_MS : granularity === "day" ? DAY_MS : 7 * DAY_MS;
+
   const platformCounts = new Map<string, number>();
   const modeCounts = new Map<string, number>();
   const topicCounts = new Map<string, number>();
-  for (const g of allGens) {
+  for (const g of inRangeGens) {
+    const t = new Date(g.createdAt).getTime();
+    let idx: number;
+    if (granularity === "month") {
+      idx = 0;
+      for (let i = bucketStarts.length - 1; i >= 0; i--) {
+        if (bucketStarts[i]! <= t) {
+          idx = i;
+          break;
+        }
+      }
+    } else {
+      idx = Math.floor((t - firstBucket) / stepMs);
+    }
+    if (idx >= 0 && idx < bucketCounts.length) bucketCounts[idx]!++;
+
     const platform =
       ((g.inputs as Record<string, unknown>)?.["platform"] as string | undefined) ?? "unspecified";
     platformCounts.set(platform, (platformCounts.get(platform) ?? 0) + 1);
@@ -325,6 +433,11 @@ router.get("/admin/usage", async (_req, res): Promise<void> => {
     const topic = topicRaw.trim().toLowerCase().slice(0, 80);
     if (topic) topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1);
   }
+
+  const series = bucketStarts.map((b, i) => ({
+    label: bucketLabel(b, granularity, offMs),
+    count: bucketCounts[i]!,
+  }));
   const topPlatforms = Array.from(platformCounts.entries())
     .map(([platform, count]) => ({ platform, count }))
     .sort((a, b) => b.count - a.count)
@@ -338,17 +451,54 @@ router.get("/admin/usage", async (_req, res): Promise<void> => {
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
-  const totalU = totalUsers ?? 0;
-  const subbed = subscribedUsers ?? 0;
-  const conversionRate = totalU > 0 ? Math.round((subbed / totalU) * 1000) / 10 : 0;
+  // Period metrics paired with the immediately preceding equal-length window.
+  let metrics;
+  if (start && end && prevStart && prevEnd) {
+    const s = start;
+    const e = end;
+    const ps = prevStart;
+    const pe = prevEnd;
+    const inCur = (col: AnyPgColumn) => and(gte(col, s), lt(col, e));
+    const inPrev = (col: AnyPgColumn) => and(gte(col, ps), lt(col, pe));
+    metrics = {
+      newUsers: {
+        current: await countUsers(inCur(usersTable.createdAt)),
+        previous: await countUsers(inPrev(usersTable.createdAt)),
+      },
+      generations: {
+        current: inRangeGens.length,
+        previous: await countGens(inPrev(generationsTable.createdAt)),
+      },
+      trialsStarted: {
+        current: await countUsers(inCur(usersTable.trialStartedAt)),
+        previous: await countUsers(inPrev(usersTable.trialStartedAt)),
+      },
+      newSubscriptions: {
+        current: await countUsers(
+          and(eq(usersTable.hasSubscription, true), inCur(usersTable.createdAt)),
+        ),
+        previous: await countUsers(
+          and(eq(usersTable.hasSubscription, true), inPrev(usersTable.createdAt)),
+        ),
+      },
+    };
+  } else {
+    metrics = {
+      newUsers: { current: totalU, previous: 0 },
+      generations: { current: inRangeGens.length, previous: 0 },
+      trialsStarted: { current: totalU, previous: 0 },
+      newSubscriptions: { current: subbed, previous: 0 },
+    };
+  }
 
   res.json({
     totalUsers: totalU,
-    totalGenerations: totalGenerations ?? 0,
-    activeTrialUsers: activeTrialUsers ?? 0,
     subscribedUsers: subbed,
     conversionRate,
-    generationsLast7Days: last7,
+    hasComparison,
+    seriesGranularity: granularity,
+    metrics,
+    series,
     topPlatforms,
     modeBreakdown,
     topTopics,

@@ -5,19 +5,27 @@
  * ContentLab by BlackBull API
  * OpenAPI spec version: 0.1.0
  */
-import type { UsageStatsGenerationsLast7DaysItem } from "./usageStatsGenerationsLast7DaysItem";
+import type { UsageMetrics } from "./usageMetrics";
 import type { UsageStatsModeBreakdownItem } from "./usageStatsModeBreakdownItem";
+import type { UsageStatsSeriesGranularity } from "./usageStatsSeriesGranularity";
+import type { UsageStatsSeriesItem } from "./usageStatsSeriesItem";
 import type { UsageStatsTopPlatformsItem } from "./usageStatsTopPlatformsItem";
 import type { UsageStatsTopTopicsItem } from "./usageStatsTopTopicsItem";
 
 export interface UsageStats {
+  /** All-time cumulative user count, independent of the selected period. */
   totalUsers: number;
-  totalGenerations: number;
-  activeTrialUsers: number;
+  /** All-time cumulative subscriber count, independent of the selected period. */
   subscribedUsers: number;
-  /** subscribedUsers / totalUsers as a percentage (0-100, one decimal) */
+  /** All-time subscribedUsers / totalUsers as a percentage (0-100, one decimal). */
   conversionRate: number;
-  generationsLast7Days: UsageStatsGenerationsLast7DaysItem[];
+  /** True when a prior equal-length period exists (false for the all-time/Maximum view). */
+  hasComparison: boolean;
+  /** Bucket size of the generations time-series for the selected period. */
+  seriesGranularity: UsageStatsSeriesGranularity;
+  metrics: UsageMetrics;
+  /** Generations bucketed across the selected period, including empty buckets. */
+  series: UsageStatsSeriesItem[];
   topPlatforms: UsageStatsTopPlatformsItem[];
   modeBreakdown: UsageStatsModeBreakdownItem[];
   topTopics: UsageStatsTopTopicsItem[];

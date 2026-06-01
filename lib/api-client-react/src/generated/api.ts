@@ -31,6 +31,7 @@ import type {
   ErrorResponse,
   FormSchemas,
   Generation,
+  GetUsageStatsParams,
   HealthStatus,
   KbBulkUploadResponse,
   KbEntry,
@@ -2236,41 +2237,57 @@ export function useListUsers<
 /**
  * @summary Aggregate usage analytics
  */
-export const getGetUsageStatsUrl = () => {
-  return `/api/admin/usage`;
+export const getGetUsageStatsUrl = (params?: GetUsageStatsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/usage?${stringifiedParams}`
+    : `/api/admin/usage`;
 };
 
 export const getUsageStats = async (
+  params?: GetUsageStatsParams,
   options?: RequestInit,
 ): Promise<UsageStats> => {
-  return customFetch<UsageStats>(getGetUsageStatsUrl(), {
+  return customFetch<UsageStats>(getGetUsageStatsUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetUsageStatsQueryKey = () => {
-  return [`/api/admin/usage`] as const;
+export const getGetUsageStatsQueryKey = (params?: GetUsageStatsParams) => {
+  return [`/api/admin/usage`, ...(params ? [params] : [])] as const;
 };
 
 export const getGetUsageStatsQueryOptions = <
   TData = Awaited<ReturnType<typeof getUsageStats>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getUsageStats>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetUsageStatsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUsageStats>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetUsageStatsQueryKey();
+  const queryKey = queryOptions?.queryKey ?? getGetUsageStatsQueryKey(params);
 
   const queryFn: QueryFunction<Awaited<ReturnType<typeof getUsageStats>>> = ({
     signal,
-  }) => getUsageStats({ signal, ...requestOptions });
+  }) => getUsageStats(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getUsageStats>>,
@@ -2291,15 +2308,18 @@ export type GetUsageStatsQueryError = ErrorType<unknown>;
 export function useGetUsageStats<
   TData = Awaited<ReturnType<typeof getUsageStats>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getUsageStats>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetUsageStatsQueryOptions(options);
+>(
+  params?: GetUsageStatsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getUsageStats>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetUsageStatsQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

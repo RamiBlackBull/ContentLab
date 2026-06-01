@@ -284,8 +284,37 @@ export interface UserRecord {
   lastGenerationAt?: string | null;
 }
 
-export type UsageStatsGenerationsLast7DaysItem = {
-  date: string;
+/**
+ * A period metric paired with the immediately preceding equal-length period for comparison.
+ */
+export interface UsageMetric {
+  current: number;
+  previous: number;
+}
+
+export interface UsageMetrics {
+  newUsers: UsageMetric;
+  generations: UsageMetric;
+  trialsStarted: UsageMetric;
+  /** Currently-subscribed users whose signup date falls in the period. Signup date is used as a proxy because there is no dedicated subscription timestamp. */
+  newSubscriptions: UsageMetric;
+}
+
+/**
+ * Bucket size of the generations time-series for the selected period.
+ */
+export type UsageStatsSeriesGranularity =
+  (typeof UsageStatsSeriesGranularity)[keyof typeof UsageStatsSeriesGranularity];
+
+export const UsageStatsSeriesGranularity = {
+  hour: "hour",
+  day: "day",
+  week: "week",
+  month: "month",
+} as const;
+
+export type UsageStatsSeriesItem = {
+  label: string;
   count: number;
 };
 
@@ -305,13 +334,19 @@ export type UsageStatsTopTopicsItem = {
 };
 
 export interface UsageStats {
+  /** All-time cumulative user count, independent of the selected period. */
   totalUsers: number;
-  totalGenerations: number;
-  activeTrialUsers: number;
+  /** All-time cumulative subscriber count, independent of the selected period. */
   subscribedUsers: number;
-  /** subscribedUsers / totalUsers as a percentage (0-100, one decimal) */
+  /** All-time subscribedUsers / totalUsers as a percentage (0-100, one decimal). */
   conversionRate: number;
-  generationsLast7Days: UsageStatsGenerationsLast7DaysItem[];
+  /** True when a prior equal-length period exists (false for the all-time/Maximum view). */
+  hasComparison: boolean;
+  /** Bucket size of the generations time-series for the selected period. */
+  seriesGranularity: UsageStatsSeriesGranularity;
+  metrics: UsageMetrics;
+  /** Generations bucketed across the selected period, including empty buckets. */
+  series: UsageStatsSeriesItem[];
   topPlatforms: UsageStatsTopPlatformsItem[];
   modeBreakdown: UsageStatsModeBreakdownItem[];
   topTopics: UsageStatsTopTopicsItem[];
@@ -493,6 +528,21 @@ export interface UpdateKbBody {
   /** @nullable */
   tags?: string[] | null;
 }
+
+export type GetUsageStatsParams = {
+  /**
+   * Inclusive ISO start of the selected period. Omit both start and end for all-time (Maximum).
+   */
+  start?: string;
+  /**
+   * Exclusive ISO end of the selected period. Omit both start and end for all-time (Maximum).
+   */
+  end?: string;
+  /**
+   * Client timezone offset in minutes as returned by Date.getTimezoneOffset() (UTC = local + offset). Used to align time-series buckets and labels to the admin's local day. Defaults to 0 (UTC).
+   */
+  tzOffset?: number;
+};
 
 export type UploadKbBody = {
   files: Blob[];

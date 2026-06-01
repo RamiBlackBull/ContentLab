@@ -1,3 +1,4 @@
 - [ContentLab auth architecture](auth-architecture.md) — two separate user/admin auth systems + revocable super-admin bridge; authorize by flag not email, keep bridged sessions live-checked.
 - [API codegen & lib rebuild order](monorepo-codegen.md) — run api-spec codegen after spec changes; run `typecheck:libs` after lib/db schema edits or api-server sees stale types.
 - [Elevate utilities & button cursor](elevate-and-cursor.md) — shadcn hover relies on hover-elevate classes that must be defined in index.css; Tailwind v4 needs an explicit cursor:pointer rule for native buttons.
+- [Admin usage analytics](admin-usage-analytics.md) — Overview time-series must bucket/label in client-local space via tzOffset (not UTC); [start,end) ranges; newSubscriptions is a createdAt proxy (no subscribedAt column).

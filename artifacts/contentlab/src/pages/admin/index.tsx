@@ -51,6 +51,9 @@ import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { DateRangePicker, computePresetRange, type SelectedRange } from "./date-range-picker";
+import { DeltaBadge } from "./delta-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -112,48 +115,104 @@ export default function AdminIndex() {
 // Tabs Components
 // ---------------------------------------------------------------------------
 
-function OverviewTab() {
-  const { data: stats, isLoading } = useGetUsageStats();
+const SERIES_TITLES: Record<string, string> = {
+  hour: "Generations (hourly)",
+  day: "Generations (daily)",
+  week: "Generations (weekly)",
+  month: "Generations (monthly)",
+};
 
-  if (isLoading) return <div className="animate-pulse flex gap-4"><div className="h-32 bg-zinc-200 rounded w-full"></div></div>;
-  if (!stats) return null;
+function OverviewTab() {
+  const [range, setRange] = useState<SelectedRange>(() => computePresetRange("last7"));
+  const [compare, setCompare] = useState(true);
+
+  const params = useMemo(() => {
+    const tzOffset = new Date().getTimezoneOffset();
+    return range.start && range.end
+      ? { start: range.start.toISOString(), end: range.end.toISOString(), tzOffset }
+      : { tzOffset };
+  }, [range]);
+
+  const { data: stats, isLoading } = useGetUsageStats(params);
+
+  const showDelta = compare && Boolean(stats?.hasComparison);
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h2 className="text-lg font-semibold">Overview</h2>
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <label className="flex items-center gap-2 text-sm text-zinc-600 cursor-pointer" data-testid="toggle-compare">
+            <Switch checked={compare} onCheckedChange={setCompare} />
+            vs previous period
+          </label>
+          <DateRangePicker value={range} onChange={setRange} />
+        </div>
+      </div>
+
+      {isLoading || !stats ? (
+        <div className="animate-pulse flex gap-4"><div className="h-32 bg-zinc-200 rounded w-full"></div></div>
+      ) : (
+      <>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Total Users</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold">{stats.totalUsers}</div></CardContent>
+          <CardContent>
+            <div className="flex items-baseline gap-2">
+              <div className="text-3xl font-bold">{stats.totalUsers}</div>
+              <DeltaBadge current={stats.metrics.newUsers.current} previous={stats.metrics.newUsers.previous} show={showDelta} />
+            </div>
+            <div className="text-xs text-zinc-500 mt-1">all time &middot; +{stats.metrics.newUsers.current} this period</div>
+          </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Total Generations</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold">{stats.totalGenerations}</div></CardContent>
+          <CardContent>
+            <div className="flex items-baseline gap-2">
+              <div className="text-3xl font-bold">{stats.metrics.generations.current}</div>
+              <DeltaBadge current={stats.metrics.generations.current} previous={stats.metrics.generations.previous} show={showDelta} />
+            </div>
+            <div className="text-xs text-zinc-500 mt-1">in selected period</div>
+          </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Active Trials</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold">{stats.activeTrialUsers}</div></CardContent>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Trials Started</CardTitle></CardHeader>
+          <CardContent>
+            <div className="flex items-baseline gap-2">
+              <div className="text-3xl font-bold">{stats.metrics.trialsStarted.current}</div>
+              <DeltaBadge current={stats.metrics.trialsStarted.current} previous={stats.metrics.trialsStarted.previous} show={showDelta} />
+            </div>
+            <div className="text-xs text-zinc-500 mt-1">in selected period</div>
+          </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-zinc-500">Subscribed</CardTitle></CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{stats.subscribedUsers}</div>
-            <div className="text-xs text-zinc-500 mt-1">{stats.conversionRate}% conversion</div>
+            <div className="flex items-baseline gap-2">
+              <div className="text-3xl font-bold">{stats.subscribedUsers}</div>
+              <DeltaBadge current={stats.metrics.newSubscriptions.current} previous={stats.metrics.newSubscriptions.previous} show={showDelta} />
+            </div>
+            <div className="text-xs text-zinc-500 mt-1">{stats.conversionRate}% conversion &middot; all time</div>
           </CardContent>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
-          <CardHeader><CardTitle>Generations (Last 7 Days)</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{SERIES_TITLES[stats.seriesGranularity] ?? "Generations"}</CardTitle></CardHeader>
           <CardContent className="h-80">
+            {stats.series.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-sm text-zinc-500">No generations in this period.</div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={stats.generationsLast7Days}>
-                <XAxis dataKey="date" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis fontSize={12} tickLine={false} axisLine={false} />
+              <LineChart data={stats.series}>
+                <XAxis dataKey="label" fontSize={12} tickLine={false} axisLine={false} minTickGap={16} />
+                <YAxis fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
                 <Tooltip />
-                <Line type="monotone" dataKey="count" stroke="#18181b" strokeWidth={2} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="count" stroke="#18181b" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
@@ -205,6 +264,8 @@ function OverviewTab() {
           )}
         </CardContent>
       </Card>
+      </>
+      )}
     </div>
   );
 }

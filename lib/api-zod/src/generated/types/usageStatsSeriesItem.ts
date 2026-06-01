@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type UsageStatsGenerationsLast7DaysItem = {
-  date: string;
+export type UsageStatsSeriesItem = {
+  label: string;
   count: number;
 };

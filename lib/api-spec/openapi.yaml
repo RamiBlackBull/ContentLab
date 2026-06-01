@@ -598,6 +598,22 @@ paths:
       operationId: getUsageStats
       tags: [admin]
       summary: Aggregate usage analytics
+      parameters:
+        - name: start
+          in: query
+          required: false
+          description: "Inclusive ISO start of the selected period. Omit both start and end for all-time (Maximum)."
+          schema: { type: string, format: date-time }
+        - name: end
+          in: query
+          required: false
+          description: "Exclusive ISO end of the selected period. Omit both start and end for all-time (Maximum)."
+          schema: { type: string, format: date-time }
+        - name: tzOffset
+          in: query
+          required: false
+          description: "Client timezone offset in minutes as returned by Date.getTimezoneOffset() (UTC = local + offset). Used to align time-series buckets and labels to the admin's local day. Defaults to 0 (UTC)."
+          schema: { type: integer }
       responses:
         "200":
           description: OK
@@ -1251,22 +1267,47 @@ components:
       required:
         [id, firstName, lastName, email, phone, createdAt, trialStartedAt, hasSubscription, generationCount]
 
+    UsageMetric:
+      type: object
+      description: "A period metric paired with the immediately preceding equal-length period for comparison."
+      properties:
+        current: { type: integer }
+        previous: { type: integer }
+      required: [current, previous]
+
+    UsageMetrics:
+      type: object
+      properties:
+        newUsers: { $ref: "#/components/schemas/UsageMetric" }
+        generations: { $ref: "#/components/schemas/UsageMetric" }
+        trialsStarted: { $ref: "#/components/schemas/UsageMetric" }
+        newSubscriptions:
+          allOf:
+            - $ref: "#/components/schemas/UsageMetric"
+          description: "Currently-subscribed users whose signup date falls in the period. Signup date is used as a proxy because there is no dedicated subscription timestamp."
+      required: [newUsers, generations, trialsStarted, newSubscriptions]
+
     UsageStats:
       type: object
       properties:
-        totalUsers: { type: integer }
-        totalGenerations: { type: integer }
-        activeTrialUsers: { type: integer }
-        subscribedUsers: { type: integer }
-        conversionRate: { type: number, description: "subscribedUsers / totalUsers as a percentage (0-100, one decimal)" }
-        generationsLast7Days:
+        totalUsers: { type: integer, description: "All-time cumulative user count, independent of the selected period." }
+        subscribedUsers: { type: integer, description: "All-time cumulative subscriber count, independent of the selected period." }
+        conversionRate: { type: number, description: "All-time subscribedUsers / totalUsers as a percentage (0-100, one decimal)." }
+        hasComparison: { type: boolean, description: "True when a prior equal-length period exists (false for the all-time/Maximum view)." }
+        seriesGranularity:
+          type: string
+          enum: [hour, day, week, month]
+          description: "Bucket size of the generations time-series for the selected period."
+        metrics: { $ref: "#/components/schemas/UsageMetrics" }
+        series:
           type: array
+          description: "Generations bucketed across the selected period, including empty buckets."
           items:
             type: object
             properties:
-              date: { type: string }
+              label: { type: string }
               count: { type: integer }
-            required: [date, count]
+            required: [label, count]
         topPlatforms:
           type: array
           items:
@@ -1292,7 +1333,7 @@ components:
               count: { type: integer }
             required: [topic, count]
       required:
-        [totalUsers, totalGenerations, activeTrialUsers, subscribedUsers, conversionRate, generationsLast7Days, topPlatforms, modeBreakdown, topTopics]
+        [totalUsers, subscribedUsers, conversionRate, hasComparison, seriesGranularity, metrics, series, topPlatforms, modeBreakdown, topTopics]
 
     Prompt:
       type: object
