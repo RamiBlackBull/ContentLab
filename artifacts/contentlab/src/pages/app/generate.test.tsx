@@ -1,0 +1,285 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+/**
+ * Controllable mock state for the api-client-react hooks. Defined via vi.hoisted
+ * so the vi.mock factory (which is hoisted to the top of the module) can close
+ * over it. Each test tweaks these fields before rendering.
+ */
+const h = vi.hoisted(() => {
+  return {
+    me: undefined as unknown,
+    schemas: undefined as unknown,
+    createFn: undefined as undefined | ((vars: unknown) => Promise<unknown>),
+    clarifyFn: undefined as undefined | ((vars: unknown) => Promise<unknown>),
+    refineFn: undefined as undefined | ((vars: unknown) => Promise<unknown>),
+    updateFn: undefined as undefined | ((vars: unknown) => Promise<unknown>),
+  };
+});
+
+vi.mock("@workspace/api-client-react", async () => {
+  const rq = await import("@tanstack/react-query");
+  class ApiError extends Error {
+    status: number;
+    data: unknown;
+    constructor(status: number, data?: unknown) {
+      super(`ApiError ${status}`);
+      this.status = status;
+      this.data = data;
+    }
+  }
+  return {
+    CreateGenerationBodyMode: {
+      hook: "hook",
+      hook_script: "hook_script",
+      hook_script_adcopy: "hook_script_adcopy",
+      script: "script",
+      adcopy: "adcopy",
+    },
+    RefineGenerationBodyComponent: {
+      hook: "hook",
+      script: "script",
+      adcopy: "adcopy",
+    },
+    ApiError,
+    getListGenerationsQueryKey: () => ["generations"],
+    getGetGenerationQueryKey: (id: number) => ["generation", id],
+    useGetMe: () => ({ data: h.me }),
+    useGetPublicFormSchemas: () => ({ data: h.schemas }),
+    useCreateGeneration: () =>
+      rq.useMutation({ mutationFn: (vars: unknown) => h.createFn!(vars) }),
+    useUpdateGenerationVariations: () =>
+      rq.useMutation({ mutationFn: (vars: unknown) => h.updateFn!(vars) }),
+    useRefineGenerationVariation: () =>
+      rq.useMutation({ mutationFn: (vars: unknown) => h.refineFn!(vars) }),
+    useClarifyGeneration: () =>
+      rq.useMutation({ mutationFn: (vars: unknown) => h.clarifyFn!(vars) }),
+  };
+});
+
+const toastSpy = vi.fn();
+vi.mock("@/hooks/use-toast", () => ({
+  useToast: () => ({ toast: toastSpy }),
+}));
+
+import Generate from "./generate";
+
+function renderGenerate() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <Generate />
+    </QueryClientProvider>,
+  );
+}
+
+function makeOutput(opts?: { hooks?: string[]; scripts?: string[]; adCopy?: string[] }) {
+  return {
+    hooks: opts?.hooks ?? ["Hook one", "Hook two", "Hook three"],
+    scripts: opts?.scripts ?? ["Script one", "Script two", "Script three"],
+    adCopy: opts?.adCopy,
+  };
+}
+
+/** A promise we can resolve on demand, to hold a mutation in its pending state. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+beforeEach(() => {
+  toastSpy.mockReset();
+  h.me = { quota: { canGenerate: true, blockReason: null, upgradeUrl: "https://example.com" } };
+  h.schemas = { generation: [] };
+  h.createFn = vi.fn(async () => ({ id: 1, output: makeOutput() }));
+  h.clarifyFn = vi.fn(async () => ({ questions: [] }));
+  h.refineFn = vi.fn(async () => ({ id: 1, output: makeOutput() }));
+  h.updateFn = vi.fn(async () => ({ id: 1, output: makeOutput() }));
+});
+
+/** Fill the required topic field so the form passes zod validation. */
+async function fillTopic(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByTestId("input-topic"), "Saving money on taxes");
+}
+
+describe("Create page – results-pane render precedence", () => {
+  it("shows the empty state before any generation", () => {
+    renderGenerate();
+    expect(screen.getByText(/will appear here/i)).toBeInTheDocument();
+    expect(screen.queryByText("Your results")).not.toBeInTheDocument();
+  });
+
+  it("shows the loading panel while a generation is pending", async () => {
+    const d = deferred<{ id: number; output: ReturnType<typeof makeOutput> }>();
+    h.createFn = vi.fn(() => d.promise);
+    const user = userEvent.setup();
+    renderGenerate();
+    await fillTopic(user);
+    await user.click(screen.getByTestId("button-generate"));
+
+    expect(await screen.findByText(/Drafting your content/i)).toBeInTheDocument();
+    expect(screen.queryByText("Your results")).not.toBeInTheDocument();
+
+    d.resolve({ id: 1, output: makeOutput() });
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+  });
+
+  it("shows the real results card after a successful generation", async () => {
+    const user = userEvent.setup();
+    renderGenerate();
+    await fillTopic(user);
+    await user.click(screen.getByTestId("button-generate"));
+
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+    expect(screen.getByTestId("tab-hooks")).toBeInTheDocument();
+    expect(screen.getByText("Hook one")).toBeInTheDocument();
+    expect(screen.queryByText(/will appear here/i)).not.toBeInTheDocument();
+  });
+
+  it("shows the 'mode switched' panel when the mode changes after generating", async () => {
+    const user = userEvent.setup();
+    renderGenerate();
+    await fillTopic(user);
+    await user.click(screen.getByTestId("button-generate"));
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+
+    // Switch from the default (Hooks + Script) to Hooks.
+    await user.click(screen.getByTestId("button-mode-hook"));
+
+    expect(await screen.findByText(/You switched to/i)).toBeInTheDocument();
+    expect(screen.getByTestId("button-generate-switched")).toBeInTheDocument();
+    expect(screen.queryByText("Your results")).not.toBeInTheDocument();
+
+    // Generating from the switched panel restores the results card.
+    await user.click(screen.getByTestId("button-generate-switched"));
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+  });
+});
+
+describe("Create page – Ad Copy source validation", () => {
+  it("auto-expands advanced options when Ad Copy is selected", async () => {
+    const user = userEvent.setup();
+    renderGenerate();
+    // The source field is mounted but collapsed (hidden) until expanded.
+    const trigger = screen.getByText("Advanced options").closest("button")!;
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("textarea-transcript")).not.toBeVisible();
+
+    await user.click(screen.getByTestId("button-mode-adcopy"));
+
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
+    expect(screen.getByTestId("textarea-transcript")).toBeVisible();
+    expect(screen.getByText(/Ad Copy needs source material/i)).toBeInTheDocument();
+  });
+
+  it("blocks generation and highlights the field when source is empty", async () => {
+    const user = userEvent.setup();
+    renderGenerate();
+    await fillTopic(user);
+    await user.click(screen.getByTestId("button-mode-adcopy"));
+    await user.click(screen.getByTestId("button-generate"));
+
+    expect(
+      await screen.findByText(/Paste a transcript or notes here to continue/i),
+    ).toBeInTheDocument();
+    expect(h.createFn).not.toHaveBeenCalled();
+  });
+
+  it("allows generation once source material is provided", async () => {
+    const user = userEvent.setup();
+    renderGenerate();
+    await fillTopic(user);
+    await user.click(screen.getByTestId("button-mode-adcopy"));
+    await user.type(
+      await screen.findByTestId("textarea-transcript"),
+      "Here is a transcript to write ad copy from.",
+    );
+    await user.click(screen.getByTestId("button-generate"));
+
+    await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(1));
+    expect(
+      screen.queryByText(/Paste a transcript or notes here to continue/i),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("Create page – Start over", () => {
+  it("clears the form and results", async () => {
+    const user = userEvent.setup();
+    renderGenerate();
+    const topic = screen.getByTestId("input-topic") as HTMLTextAreaElement;
+    await user.type(topic, "Saving money on taxes");
+    await user.click(screen.getByTestId("button-generate"));
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("button-start-over"));
+
+    expect(screen.queryByText("Your results")).not.toBeInTheDocument();
+    expect(screen.getByText(/will appear here/i)).toBeInTheDocument();
+    expect((screen.getByTestId("input-topic") as HTMLTextAreaElement).value).toBe("");
+  });
+});
+
+describe("Create page – existing flows (regression)", () => {
+  it("regenerates using the same inputs", async () => {
+    const user = userEvent.setup();
+    renderGenerate();
+    await fillTopic(user);
+    await user.click(screen.getByTestId("button-generate"));
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+    expect(h.createFn).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByTestId("button-regenerate"));
+    await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(2));
+  });
+
+  it("adds more variations and persists them", async () => {
+    const user = userEvent.setup();
+    h.createFn = vi
+      .fn()
+      .mockResolvedValueOnce({ id: 7, output: makeOutput() })
+      .mockResolvedValueOnce({ id: 7, output: makeOutput({ hooks: ["Hook four"], scripts: ["Script four"] }) });
+    renderGenerate();
+    await fillTopic(user);
+    await user.click(screen.getByTestId("button-generate"));
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("button-more-variations"));
+
+    await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(h.updateFn).toHaveBeenCalledTimes(1));
+  });
+
+  it("runs the ask-me-first clarify flow before generating", async () => {
+    const user = userEvent.setup();
+    h.clarifyFn = vi.fn(async () => ({
+      questions: [
+        { id: "q1", question: "Who is the audience?", type: "text", options: [] },
+      ],
+    }));
+    renderGenerate();
+    await fillTopic(user);
+
+    await user.click(screen.getByTestId("toggle-ask-first"));
+    await user.click(screen.getByTestId("button-generate"));
+
+    expect(await screen.findByTestId("clarify-panel")).toBeInTheDocument();
+    await waitFor(() => expect(h.clarifyFn).toHaveBeenCalledTimes(1));
+    expect(h.createFn).not.toHaveBeenCalled();
+
+    await user.type(screen.getByTestId("clarify-input-0"), "Small business owners");
+    await user.click(screen.getByTestId("button-clarify-continue"));
+
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+    await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(1));
+  });
+});
