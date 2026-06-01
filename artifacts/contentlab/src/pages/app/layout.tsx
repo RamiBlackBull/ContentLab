@@ -405,6 +405,7 @@ function UnsavedChangesModal({
             onClick={onDiscard}
             disabled={isSaving}
             data-testid="button-discard-changes"
+            className="hover-elevate"
             style={{
               height: 30,
               padding: "0 10px",
@@ -425,6 +426,7 @@ function UnsavedChangesModal({
             onClick={onSave}
             disabled={isSaving}
             data-testid="button-save-now"
+            className="hover-elevate"
             style={{
               height: 30,
               padding: "0 12px",

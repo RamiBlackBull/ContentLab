@@ -462,7 +462,7 @@ function KbContextPanel({ debug }: { debug: GenerationDebug }) {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between rounded-md border border-zinc-200 bg-white px-4 py-3 text-left"
+        className="hover-elevate flex w-full items-center justify-between rounded-md border border-zinc-200 bg-white px-4 py-3 text-left"
       >
         <span className="text-sm font-semibold">
           Knowledge base context - {debug.components.length} component{debug.components.length === 1 ? "" : "s"}

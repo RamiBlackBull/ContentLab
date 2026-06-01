@@ -534,7 +534,7 @@ export default function Generate() {
               aria-selected={active}
               onClick={() => handleModeChange(m.id as CreateGenerationBodyMode)}
               data-testid={`button-mode-${m.id}`}
-              className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-all"
+              className="hover-elevate inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-all"
               style={{
                 background: active ? "var(--surface)" : "transparent",
                 color: active ? "var(--foreground)" : "var(--muted)",
@@ -781,7 +781,7 @@ export default function Generate() {
                     onClick={handleMoreVariations}
                     disabled={isPending || !canGenerate || !lastInputsRef.current || isOutputAtCap(generatedOutput)}
                     data-testid="button-more-variations"
-                    className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="hover-elevate inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{ background: "var(--foreground)", color: "var(--background)" }}
                   >
                     <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -792,7 +792,7 @@ export default function Generate() {
                     onClick={() => handleSubmit(onSubmit)()}
                     disabled={isPending || !canGenerate}
                     data-testid="button-regenerate"
-                    className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed border"
+                    className="hover-elevate inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed border"
                     style={{ background: "var(--surface)", color: "var(--foreground)", borderColor: "var(--border)" }}
                   >
                     {isPending ? <Spinner className="mr-1.5 h-3.5 w-3.5" /> : <RotateCw className="mr-1.5 h-3.5 w-3.5" />}
@@ -803,7 +803,7 @@ export default function Generate() {
                     onClick={handleStartOver}
                     disabled={isPending}
                     data-testid="button-start-over"
-                    className="inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed border"
+                    className="hover-elevate inline-flex items-center rounded-full px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed border"
                     style={{ background: "transparent", color: "var(--muted)", borderColor: "var(--border)" }}
                   >
                     <X className="mr-1.5 h-3.5 w-3.5" />
@@ -830,7 +830,7 @@ export default function Generate() {
                         aria-selected={active}
                         onClick={() => setActiveTab(String(t.key))}
                         data-testid={`tab-${String(t.key)}`}
-                        className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-all"
+                        className="hover-elevate inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium whitespace-nowrap transition-all"
                         style={{
                           background: active ? "var(--foreground)" : "transparent",
                           color: active ? "var(--background)" : "var(--muted)",
