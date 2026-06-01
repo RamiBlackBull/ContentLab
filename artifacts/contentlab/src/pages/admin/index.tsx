@@ -55,7 +55,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { LogOut, Plus, Minus, Trash2, Download, CheckCircle2, Loader2, Edit, KeyRound, Upload, RefreshCw, GripVertical, ArrowUp, ArrowDown, Copy } from "lucide-react";
+import { LogOut, Plus, Minus, Trash2, Download, CheckCircle2, Loader2, Edit, KeyRound, Upload, RefreshCw, GripVertical, ArrowUp, ArrowDown, Copy, ArrowLeft } from "lucide-react";
 
 export default function AdminIndex() {
   const [, setLocation] = useLocation();
@@ -69,10 +69,16 @@ export default function AdminIndex() {
     <div className="min-h-screen bg-zinc-50 text-zinc-950 flex flex-col font-sans">
       <header className="h-16 border-b border-zinc-200 bg-white flex items-center justify-between px-6 shrink-0 sticky top-0 z-10">
         <span className="font-serif font-bold text-xl">ContentLab Admin</span>
-        <Button variant="ghost" size="sm" onClick={handleSignOut}>
-          <LogOut className="h-4 w-4 mr-2" />
-          Sign Out
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setLocation("~/app")} data-testid="button-back-to-app">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to app
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleSignOut}>
+            <LogOut className="h-4 w-4 mr-2" />
+            Sign Out
+          </Button>
+        </div>
       </header>
 
       <main className="flex-1 p-6 max-w-[1600px] w-full mx-auto">
