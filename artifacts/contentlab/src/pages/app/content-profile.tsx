@@ -6,6 +6,7 @@ import {
   ContentProfile,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { TONE_OPTIONS, DEFAULT_TONE } from "@workspace/content-options";
 import { Alert, Button, Card, Skeleton, Spinner } from "@heroui/react";
 import { useToast } from "@/hooks/use-toast";
 import { useRegisterUnsavedChanges } from "@/lib/unsaved-changes";
@@ -51,6 +52,7 @@ export default function ContentProfilePage() {
         serviceAreas: data.serviceAreas ?? "",
         audience: data.audience ?? "",
         links: data.links ?? [],
+        toneOfVoice: data.toneOfVoice ?? undefined,
       };
       setForm(next);
       setBaseline(next);
@@ -255,6 +257,36 @@ export default function ContentProfilePage() {
               className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 transition resize-y"
               style={fieldStyle}
             />
+          </div>
+        </Card.Content>
+      </Card>
+
+      {/* Brand voice */}
+      <Card>
+        <Card.Header>
+          <Card.Title className="text-base font-semibold">Brand voice</Card.Title>
+        </Card.Header>
+        <Card.Content className="space-y-3">
+          <p className="text-xs" style={{ color: "var(--muted)" }}>
+            The default tone of voice for everything you generate. You can still override it per generation on the Create tab.
+          </p>
+          <div>
+            <FieldLabel>Tone of voice</FieldLabel>
+            <select
+              value={form.toneOfVoice ?? DEFAULT_TONE}
+              onChange={(e) =>
+                update_("toneOfVoice", e.target.value as ContentProfile["toneOfVoice"])
+              }
+              data-testid="select-tone-of-voice"
+              className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 transition"
+              style={fieldStyle}
+            >
+              {TONE_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
           </div>
         </Card.Content>
       </Card>

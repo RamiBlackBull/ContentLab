@@ -1,7 +1,14 @@
 import { eq } from "drizzle-orm";
 import { db, usersTable, type User } from "@workspace/db";
+import { TONE_OPTIONS, labelFor, type ToneKey } from "@workspace/content-options";
 
 const KEY = "contentProfile";
+
+const TONE_KEYS = new Set<string>(TONE_OPTIONS.map((o) => o.value));
+
+function asTone(v: unknown): ToneKey | undefined {
+  return typeof v === "string" && TONE_KEYS.has(v) ? (v as ToneKey) : undefined;
+}
 
 export interface ContentProfileLink {
   url: string;
@@ -15,6 +22,7 @@ export interface ContentProfileValue {
   serviceAreas: string;
   audience: string;
   links: ContentProfileLink[];
+  toneOfVoice?: ToneKey | null;
 }
 
 interface StoredProfile {
@@ -22,6 +30,7 @@ interface StoredProfile {
   serviceAreas?: unknown;
   audience?: unknown;
   links?: unknown;
+  toneOfVoice?: unknown;
 }
 
 function safeStored(user: User): StoredProfile {
@@ -66,6 +75,7 @@ export function readContentProfile(user: User): ContentProfileValue {
     serviceAreas: typeof stored.serviceAreas === "string" ? stored.serviceAreas : "",
     audience: typeof stored.audience === "string" ? stored.audience : "",
     links: asLinks(stored.links),
+    ...(asTone(stored.toneOfVoice) ? { toneOfVoice: asTone(stored.toneOfVoice) } : {}),
   };
 }
 
@@ -86,11 +96,13 @@ export async function writeContentProfile(
     user.formData && typeof user.formData === "object" && !Array.isArray(user.formData)
       ? { ...(user.formData as Record<string, unknown>) }
       : {};
+  const cleanedTone = asTone(profile.toneOfVoice);
   fd[KEY] = {
     services: cleanedServices,
     serviceAreas: profile.serviceAreas.trim(),
     audience: profile.audience.trim(),
     links: cleanedLinks,
+    ...(cleanedTone ? { toneOfVoice: cleanedTone } : {}),
   };
   const [updated] = await db
     .update(usersTable)
@@ -110,6 +122,9 @@ export function profileContextText(user: User | null | undefined): string {
   const lines: string[] = [];
   if (p.businessName) lines.push(`- Business name: ${p.businessName}`);
   if (p.description) lines.push(`- About the business: ${p.description}`);
+  if (p.toneOfVoice) {
+    lines.push(`- Brand tone of voice: ${labelFor(TONE_OPTIONS, p.toneOfVoice)}`);
+  }
   if (p.services.length) {
     lines.push("- Services offered:");
     for (const s of p.services) lines.push(`  - ${s}`);
