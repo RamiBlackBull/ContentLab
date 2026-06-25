@@ -1,0 +1,29 @@
+BUILD REQUEST. Make the following changes. Keep everything else working.
+
+1. ADD A FUNNEL STAGE FIELD (shared input, all modes)
+- Add a dropdown field "stage" with exactly three options shown as: "TOF", "MOF", "BOF".
+- Add a hover info tooltip next to it with this text:
+  TOF (Top of Funnel): Cold audience who don't know you yet. Goal: stop the scroll, spark curiosity, grab attention.
+  MOF (Middle of Funnel): Warmer audience aware of their problem. Goal: build trust, educate, show you can solve it.
+  BOF (Bottom of Funnel): Ready-to-act audience who know you. Goal: prove it works and drive the decision.
+- Pass this value into the inputs object and render it into the ## Brief section of the user prompt as "- Funnel stage: TOF/MOF/BOF".
+- Add the chosen stage value (tof/mof/bof, lowercased) into the retrieval tags so KB entries tagged with a stage get sampled.
+
+2. ADD MECHANISM-LED POSITIONING
+- Add "Mechanism-Led" as a ninth option in POSITIONING_OPTIONS.
+
+3. FIX COMPONENT CHAINING (combined modes only: hook_script and hook_script_adcopy)
+- Currently each component is generated in isolation. Change it so later components receive earlier outputs:
+- When the script component runs in a combined mode, pass the generated hook(s) into its user prompt. Pair by index: script variation i is built on hook variation i. If the counts differ, all scripts build on the first hook. Add a section to the script user prompt like:
+  "## Hook to build on
+  <hook text>
+  The script's opening line MUST be this hook, adapted only for natural speech, and the payoff MUST deliver on it."
+- When the adcopy component runs in hook_script_adcopy, pass the matching hook and script into its user prompt as reference, under "## Source hook and script (for alignment)", so the ad copy matches the video content. Pair by index, fall back to the first.
+- Single-component modes (hook only, script only, adcopy only) stay unchanged.
+
+4. TRANSCRIPT LOGIC FOR AD COPY (replace the current hard requirement)
+- Do NOT require a transcript to generate ad copy.
+- Only show the transcript field when the ad Format is "Video". When shown, it is optional, with helper text: "Recommended: paste your video transcript so the ad copy matches your video."
+- For Image and Carousel formats, hide the transcript field entirely and never require it.
+
+Do not change the em-dash stripping, emoji stripping, character caps, tone cascade, or the NEVER_INVENT_OFFER rule. Confirm each of the four changes when done.
