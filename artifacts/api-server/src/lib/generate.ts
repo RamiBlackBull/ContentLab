@@ -1,5 +1,5 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
-import { POSITIONING_OPTIONS, FORMAT_OPTIONS, TONE_OPTIONS, DEFAULT_TONE, labelFor } from "@workspace/content-options";
+import { POSITIONING_OPTIONS, FORMAT_OPTIONS, TONE_OPTIONS, DEFAULT_TONE, labelFor, getPlatformCaps } from "@workspace/content-options";
 import { getSettings } from "./settings";
 import { getActivePrompt } from "./prompts";
 import { getKbContextForComponent, type KbContextResult } from "./kb";
@@ -45,6 +45,85 @@ const POSITIONING_GUIDANCE: Record<string, string> = {
 
 const NEVER_INVENT_OFFER =
   "Never invent an offer, discount, deadline, guarantee, price, or statistic that is not present in the brief.";
+
+// --- Hard output guarantees (enforced AFTER generation, never trusting the model) ---
+
+// Em dashes are banned in all output. Replace any em dash / horizontal bar with a
+// comma (when it separates clauses) and clean up the resulting spacing so the text
+// reads naturally with no leading or doubled commas.
+function stripEmDashes(text: string): string {
+  return text
+    .replace(/\s*[\u2014\u2015]\s*/g, ", ")
+    .replace(/\s+,/g, ",")
+    .replace(/,\s*,+/g, ",")
+    .replace(/^\s*,\s*/, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+// Remove every emoji (pictographs, flags, skin-tone modifiers, variation selectors,
+// and zero-width joiners) and tidy the leftover spacing.
+const EMOJI_RE =
+  /[\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\p{Extended_Pictographic}]/gu;
+
+function stripEmojis(text: string): string {
+  return text
+    .replace(EMOJI_RE, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([.,!?])/g, "$1")
+    .trim();
+}
+
+// Bring text within a hard character cap, preferring to cut on a word boundary so
+// we never deliver over-limit copy to the user. A null cap means no limit.
+function enforceCap(text: string, cap: number | null): string {
+  if (cap === null || text.length <= cap) return text;
+  let cut = text.slice(0, cap);
+  const lastSpace = cut.lastIndexOf(" ");
+  if (lastSpace > cap * 0.6) cut = cut.slice(0, lastSpace);
+  return cut.trimEnd();
+}
+
+// Collapse copy into a single plain-text line: drop section labels, bullets,
+// markdown markers, and line breaks so platforms like TikTok get one caption with
+// no sectioned breakdown, no matter how the model formatted its answer.
+function collapseToSingleLine(text: string): string {
+  const parts = text
+    .split(/\r?\n+/)
+    .map((l) => l.replace(/^[\s>#*\u2022\-]+/, "").trim())
+    .filter((l) => l.length > 0);
+  return parts.join(" ").replace(/[ \t]{2,}/g, " ").trim();
+}
+
+// Sanitize an ad-copy body: strip em dashes, honor the emoji toggle, optionally
+// flatten to a single line, then cap length.
+function sanitizeAdCopyBody(text: string, cap: number | null, emojisOn: boolean, singleLine = false): string {
+  let out = stripEmDashes(text);
+  if (!emojisOn) out = stripEmojis(out);
+  if (singleLine) out = collapseToSingleLine(out);
+  return enforceCap(out, cap);
+}
+
+// Sanitize an ad-copy headline (Meta): same rules with the headline cap.
+function sanitizeAdCopyHeadline(text: string, cap: number | null, emojisOn: boolean): string {
+  let out = stripEmDashes(text);
+  if (!emojisOn) out = stripEmojis(out);
+  return collapseToSingleLine(enforceCap(out, cap));
+}
+
+// Deterministic headline fallback: when Meta copy comes back without a usable
+// headline, derive one from the (already sanitized) body so the guarantee holds no
+// matter what the model returns.
+function deriveHeadline(body: string, cap: number | null): string {
+  const match = body.match(/^[^.!?\n]{1,}[.!?]?/);
+  const candidate = (match ? match[0] : body).trim();
+  return enforceCap(collapseToSingleLine(candidate || body.trim()), cap);
+}
+
+// Hooks and scripts only need the em-dash guarantee.
+function sanitizeText(text: string): string {
+  return stripEmDashes(text);
+}
 
 // Resolve the tone label to express in the prompt. Prefer an already-resolved
 // label (from the route cascade); otherwise normalize a raw tone key/string to
@@ -109,6 +188,9 @@ export interface GenerationOutput {
   hooks?: string[];
   scripts?: string[];
   adCopy?: string[];
+  // Parallel to adCopy: per-variation headline (Meta). null when the platform has
+  // no headline. Present whenever the platform is Meta or any headline exists.
+  adCopyHeadlines?: Array<string | null>;
 }
 
 export const MODE_COMPONENTS: Record<string, Array<"hook" | "script" | "adcopy">> = {
@@ -194,6 +276,7 @@ function userPromptForComponent(
   hot: string,
   profile: string,
   toneLabel: string,
+  singleAdcopyString = false,
 ): string {
   const lines: string[] = [];
   if (hot) {
@@ -260,10 +343,41 @@ function userPromptForComponent(
     }
   }
   lines.push("");
+  lines.push("## Hard output rules (must follow exactly)");
+  lines.push("- Never use em dashes anywhere. Use commas, parentheses, or hyphens instead.");
+  if (c === "adcopy") {
+    const caps = getPlatformCaps(inputs.platform);
+    const isMeta = inputs.platform === "meta";
+    const isTikTok = inputs.platform === "tiktok";
+    if (inputs.emojis) {
+      lines.push("- Emojis are ON: use them tastefully, following the knowledge base emoji guidance.");
+    } else {
+      lines.push("- Emojis are OFF: do not include any emojis at all.");
+    }
+    if (isMeta && !singleAdcopyString) {
+      lines.push(
+        `- Each variation needs a body (max ${caps.body} characters) and a separate scroll-stopping headline (max ${caps.headline} characters).`,
+      );
+    } else if (isMeta) {
+      lines.push(`- Keep the ad copy body within ${caps.body} characters (hard limit).`);
+    } else if (isTikTok) {
+      lines.push(
+        `- Compress the whole idea into ONE short plain-text caption of at most ${caps.body} characters. No sections, headers, labels, or breakdowns.`,
+      );
+    } else if (caps.body !== null) {
+      lines.push(`- Keep each ad copy within ${caps.body} characters (hard limit).`);
+    }
+  }
+
+  lines.push("");
   if (c === "hook") {
     lines.push(`Generate exactly ${variations} distinct hook variations. Reply with JSON ONLY: {"hooks":[...]}`);
   } else if (c === "script") {
     lines.push(`Generate exactly ${variations} distinct script variations. Reply with JSON ONLY: {"scripts":[...]}`);
+  } else if (inputs.platform === "meta" && !singleAdcopyString) {
+    lines.push(
+      `Generate exactly ${variations} distinct ad copy variations. Reply with JSON ONLY: {"adCopy":[{"body":"...","headline":"..."}]} containing exactly ${variations} items.`,
+    );
   } else {
     lines.push(`Generate exactly ${variations} distinct ad copy variations. Reply with JSON ONLY: {"adCopy":[...]}`);
   }
@@ -339,7 +453,7 @@ export async function refineOne(
   });
   const sys = await getActivePrompt(component);
   const hot = hotContext(component, settings);
-  const baseUser = userPromptForComponent(component, inputs, 1, kb.text, hot, profileContext, resolvedTone);
+  const baseUser = userPromptForComponent(component, inputs, 1, kb.text, hot, profileContext, resolvedTone, true);
   const key = component === "hook" ? "hooks" : component === "script" ? "scripts" : "adCopy";
   const refineBlock = [
     "",
@@ -363,7 +477,11 @@ export async function refineOne(
   if (typeof out !== "string" || !out.trim()) {
     throw new Error("Model did not return a refined variation");
   }
-  return out;
+  if (component === "adcopy") {
+    const caps = getPlatformCaps(inputs.platform);
+    return sanitizeAdCopyBody(out, caps.body, !!inputs.emojis, inputs.platform === "tiktok");
+  }
+  return sanitizeText(out);
 }
 
 export async function clarifyBrief(
@@ -510,14 +628,51 @@ export async function generate(
     });
     const parsed = extractJson(text) as Record<string, unknown>;
     if (c === "hook") {
-      const arr = Array.isArray(parsed["hooks"]) ? (parsed["hooks"] as string[]) : [];
-      out.hooks = arr.slice(0, cap).map(String);
+      const arr = Array.isArray(parsed["hooks"]) ? (parsed["hooks"] as unknown[]) : [];
+      out.hooks = arr.slice(0, cap).map((s) => sanitizeText(String(s ?? "")));
     } else if (c === "script") {
-      const arr = Array.isArray(parsed["scripts"]) ? (parsed["scripts"] as string[]) : [];
-      out.scripts = arr.slice(0, cap).map(String);
+      const arr = Array.isArray(parsed["scripts"]) ? (parsed["scripts"] as unknown[]) : [];
+      out.scripts = arr.slice(0, cap).map((s) => sanitizeText(String(s ?? "")));
     } else {
-      const arr = Array.isArray(parsed["adCopy"]) ? (parsed["adCopy"] as string[]) : [];
-      out.adCopy = arr.slice(0, cap).map(String);
+      const arr = Array.isArray(parsed["adCopy"]) ? (parsed["adCopy"] as unknown[]) : [];
+      const caps = getPlatformCaps(inputs.platform);
+      const emojisOn = !!inputs.emojis;
+      const isMeta = inputs.platform === "meta";
+      const isTikTok = inputs.platform === "tiktok";
+      const bodies: string[] = [];
+      const headlines: Array<string | null> = [];
+      for (const item of arr.slice(0, cap)) {
+        let rawBody = "";
+        let rawHeadline = "";
+        if (item && typeof item === "object" && !Array.isArray(item)) {
+          const o = item as Record<string, unknown>;
+          rawBody =
+            typeof o["body"] === "string"
+              ? o["body"]
+              : typeof o["text"] === "string"
+                ? o["text"]
+                : "";
+          rawHeadline = typeof o["headline"] === "string" ? o["headline"] : "";
+        } else {
+          rawBody = String(item ?? "");
+        }
+        const body = sanitizeAdCopyBody(rawBody, caps.body, emojisOn, isTikTok);
+        bodies.push(body);
+        if (isMeta) {
+          // Meta must always deliver a non-null headline within its cap, even when
+          // the model returns a plain string or omits the headline.
+          const headline = rawHeadline
+            ? sanitizeAdCopyHeadline(rawHeadline, caps.headline, emojisOn)
+            : deriveHeadline(body, caps.headline);
+          headlines.push(headline);
+        } else {
+          headlines.push(rawHeadline ? sanitizeAdCopyHeadline(rawHeadline, caps.headline, emojisOn) : null);
+        }
+      }
+      out.adCopy = bodies;
+      if (isMeta || headlines.some((h) => h !== null)) {
+        out.adCopyHeadlines = headlines;
+      }
     }
   }
   return { output: out, debug: { components: debugComponents } };
