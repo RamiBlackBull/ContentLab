@@ -30,6 +30,7 @@ import {
   FORMAT_OPTIONS,
   POSITIONING_OPTIONS,
   TONE_OPTIONS,
+  getPlatformCaps,
 } from "@workspace/content-options";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -104,6 +105,7 @@ export default function Generate() {
   const [generatedOutput, setGeneratedOutput] = useState<GenerationOutput | null>(null);
   const [generationId, setGenerationId] = useState<number | null>(null);
   const [resultsMode, setResultsMode] = useState<CreateGenerationBodyMode | null>(null);
+  const [resultsPlatform, setResultsPlatform] = useState<string | null>(null);
   const lastInputsRef = useRef<{ mode: CreateGenerationBodyMode; inputs: GenerationInputs } | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeReason, setUpgradeReason] = useState("");
@@ -158,6 +160,7 @@ export default function Generate() {
           setGeneratedOutput(res.output);
           setGenerationId(res.id);
           setResultsMode(targetMode);
+          setResultsPlatform(inputs.platform ?? null);
           setClarifyQuestions(null);
           setClarifyAnswers({});
           setClarifyOtherToggles({});
@@ -319,6 +322,7 @@ export default function Generate() {
     setGeneratedOutput(null);
     setGenerationId(null);
     setResultsMode(null);
+    setResultsPlatform(null);
     lastInputsRef.current = null;
     setVariationIdx({});
     setTranscriptError(false);
@@ -352,11 +356,23 @@ export default function Generate() {
       { data: { mode: last.mode, variations: want, inputs: last.inputs } },
       {
         onSuccess: (res) => {
+          const mergedAdCopy = [
+            ...(generatedOutput.adCopy ?? []),
+            ...(res.output.adCopy ?? []),
+          ].slice(0, 5);
+          const mergedHeadlines = [
+            ...(generatedOutput.adCopyHeadlines ?? []),
+            ...(res.output.adCopyHeadlines ?? []),
+          ].slice(0, 5);
           const merged: GenerationOutput = {
             hooks: [...(generatedOutput.hooks ?? []), ...(res.output.hooks ?? [])].slice(0, 5),
             scripts: [...(generatedOutput.scripts ?? []), ...(res.output.scripts ?? [])].slice(0, 5),
-            adCopy: [...(generatedOutput.adCopy ?? []), ...(res.output.adCopy ?? [])].slice(0, 5),
+            adCopy: mergedAdCopy,
           };
+          // Keep headline alignment with the body array when any headline exists.
+          if (mergedHeadlines.some((h) => h != null)) {
+            merged.adCopyHeadlines = mergedHeadlines;
+          }
           setGeneratedOutput(merged);
           updateGeneration.mutate(
             { id: generationId, data: { output: merged } },
@@ -451,6 +467,39 @@ export default function Generate() {
       const arr = [...(newOutput[type] as string[])];
       arr[idx] = newText;
       newOutput[type] = arr;
+    }
+    updateGeneration.mutate(
+      { id: generationId, data: { output: newOutput } },
+      {
+        onSuccess: () => {
+          setGeneratedOutput(newOutput);
+          queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetGenerationQueryKey(generationId) });
+          toast({ title: "Saved" });
+        },
+        onError: (err) => {
+          toast({
+            variant: "destructive",
+            title: "Save failed",
+            description: (err instanceof Error ? err.message : null) || "An error occurred.",
+          });
+        },
+      },
+    );
+  };
+
+  // Save body and headline together in a single payload so the two writes cannot
+  // race and clobber each other (each mutation rebuilds output from the snapshot).
+  const handleSaveAdCopyVariation = (idx: number, body: string, headline: string | null) => {
+    if (!generatedOutput || !generationId) return;
+    const adCopy = [...(generatedOutput.adCopy ?? [])];
+    adCopy[idx] = body;
+    const newOutput: GenerationOutput = { ...generatedOutput, adCopy };
+    if (headline != null) {
+      const headlines = [...(generatedOutput.adCopyHeadlines ?? [])];
+      while (headlines.length <= idx) headlines.push(null);
+      headlines[idx] = headline;
+      newOutput.adCopyHeadlines = headlines;
     }
     updateGeneration.mutate(
       { id: generationId, data: { output: newOutput } },
@@ -1005,6 +1054,11 @@ export default function Generate() {
                   const current = Math.min(variationIdx[tabKey] ?? 0, Math.max(0, total - 1));
                   const text = t.items[current] ?? "";
                   const singular = t.label.endsWith("s") ? t.label.slice(0, -1) : t.label;
+                  const isAdCopy = t.key === "adCopy";
+                  const caps = getPlatformCaps(resultsPlatform);
+                  const headline = isAdCopy
+                    ? generatedOutput?.adCopyHeadlines?.[current] ?? null
+                    : null;
                   return (
                     <div key={tabKey} className="p-4 space-y-3">
                       <div
@@ -1043,8 +1097,20 @@ export default function Generate() {
                         type={tabKey}
                         idx={current}
                         text={text}
+                        headline={headline}
+                        bodyCap={isAdCopy ? caps.body : null}
+                        headlineCap={isAdCopy ? caps.headline : null}
+                        showCounts={isAdCopy}
                         onCopy={() => handleCopy(text, singular, current)}
-                        onSave={(newText) => handleSaveEdit(t.key, current, newText)}
+                        onCopyHeadline={
+                          headline ? () => handleCopy(headline, "Headline", current) : undefined
+                        }
+                        onSave={
+                          isAdCopy
+                            ? (newText, newHeadline) =>
+                                handleSaveAdCopyVariation(current, newText, newHeadline ?? null)
+                            : (newText) => handleSaveEdit(t.key, current, newText)
+                        }
                         onRefine={(instruction) => handleRefine(t.key, current, instruction)}
                       />
                     </div>
@@ -1572,31 +1638,58 @@ function ClarifyPanel({
   );
 }
 
+function CharCount({ count, cap }: { count: number; cap: number | null }) {
+  const over = typeof cap === "number" && count > cap;
+  const near = typeof cap === "number" && !over && count >= cap * 0.9;
+  const color = over ? "var(--danger)" : near ? "var(--warning)" : "var(--muted)";
+  return (
+    <span className="text-[11px] tabular-nums" style={{ color }}>
+      {typeof cap === "number" ? `${count} / ${cap}` : `${count} characters`}
+    </span>
+  );
+}
+
 function VariationCard({
   type,
   idx,
   text,
+  headline,
+  bodyCap,
+  headlineCap,
+  showCounts,
   onCopy,
+  onCopyHeadline,
   onSave,
   onRefine,
 }: {
   type: string;
   idx: number;
   text: string;
+  headline?: string | null;
+  bodyCap?: number | null;
+  headlineCap?: number | null;
+  showCounts?: boolean;
   onCopy: () => void;
-  onSave: (text: string) => void;
+  onCopyHeadline?: () => void;
+  onSave: (text: string, headline?: string) => void;
   onRefine: (instruction: string) => Promise<void>;
 }) {
   const [value, setValue] = useState(text);
+  const [headlineValue, setHeadlineValue] = useState(headline ?? "");
   const [isEditing, setIsEditing] = useState(false);
   const [refineText, setRefineText] = useState("");
   const [refining, setRefining] = useState(false);
   useEffect(() => {
     setValue(text);
   }, [text]);
+  useEffect(() => {
+    setHeadlineValue(headline ?? "");
+  }, [headline]);
+
+  const hasHeadline = headline != null;
 
   const handleSave = () => {
-    onSave(value);
+    onSave(value, hasHeadline ? headlineValue : undefined);
     setIsEditing(false);
   };
 
@@ -1647,6 +1740,19 @@ function VariationCard({
           </Button>
         </div>
       </div>
+      {hasHeadline && (
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <span
+            className="text-[11px] font-semibold uppercase tracking-wide"
+            style={{ color: "var(--muted)" }}
+          >
+            Body
+          </span>
+          {showCounts && (
+            <CharCount count={isEditing ? value.length : text.length} cap={bodyCap ?? null} />
+          )}
+        </div>
+      )}
       {isEditing ? (
         <textarea
           value={value}
@@ -1658,6 +1764,60 @@ function VariationCard({
       ) : (
         <div className="whitespace-pre-wrap text-sm leading-relaxed" style={{ opacity: refining ? 0.5 : 1 }}>
           {text}
+        </div>
+      )}
+      {showCounts && !hasHeadline && (
+        <div className="mt-1.5 flex justify-end">
+          <CharCount count={isEditing ? value.length : text.length} cap={bodyCap ?? null} />
+        </div>
+      )}
+
+      {hasHeadline && (
+        <div className="mt-4 pt-3 border-t" style={{ borderColor: "var(--border)" }}>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span
+              className="text-[11px] font-semibold uppercase tracking-wide"
+              style={{ color: "var(--muted)" }}
+            >
+              Headline
+            </span>
+            <div className="flex items-center gap-2">
+              {showCounts && (
+                <CharCount
+                  count={isEditing ? headlineValue.length : (headline ?? "").length}
+                  cap={headlineCap ?? null}
+                />
+              )}
+              {!isEditing && onCopyHeadline && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onPress={onCopyHeadline}
+                  data-testid={`button-copy-headline-${type}-${idx}`}
+                >
+                  <Copy className="h-3.5 w-3.5 mr-1.5" />
+                  Copy
+                </Button>
+              )}
+            </div>
+          </div>
+          {isEditing ? (
+            <textarea
+              value={headlineValue}
+              onChange={(e) => setHeadlineValue(e.target.value)}
+              rows={2}
+              data-testid={`input-headline-${type}-${idx}`}
+              className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none resize-y"
+              style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }}
+            />
+          ) : (
+            <div
+              className="whitespace-pre-wrap text-sm font-medium leading-relaxed"
+              style={{ opacity: refining ? 0.5 : 1 }}
+            >
+              {headline}
+            </div>
+          )}
         </div>
       )}
 

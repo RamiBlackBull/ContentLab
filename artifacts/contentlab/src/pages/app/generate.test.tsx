@@ -79,11 +79,17 @@ function renderGenerate() {
   );
 }
 
-function makeOutput(opts?: { hooks?: string[]; scripts?: string[]; adCopy?: string[] }) {
+function makeOutput(opts?: {
+  hooks?: string[];
+  scripts?: string[];
+  adCopy?: string[];
+  adCopyHeadlines?: Array<string | null>;
+}) {
   return {
     hooks: opts?.hooks ?? ["Hook one", "Hook two", "Hook three"],
     scripts: opts?.scripts ?? ["Script one", "Script two", "Script three"],
     adCopy: opts?.adCopy,
+    adCopyHeadlines: opts?.adCopyHeadlines,
   };
 }
 
@@ -263,6 +269,43 @@ describe("Create page – existing flows (regression)", () => {
 
     await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(h.updateFn).toHaveBeenCalledTimes(1));
+  });
+
+  it("saves an edited ad-copy body and headline in a single update", async () => {
+    const user = userEvent.setup();
+    h.createFn = vi.fn(async () => ({
+      id: 9,
+      output: makeOutput({
+        hooks: [],
+        scripts: [],
+        adCopy: ["Body one"],
+        adCopyHeadlines: ["Headline one"],
+      }),
+    }));
+    renderGenerate();
+    await fillTopic(user);
+    await user.click(screen.getByTestId("button-generate"));
+    expect(await screen.findByText("Your results")).toBeInTheDocument();
+
+    // The ad-copy variation shows both its body and its headline.
+    expect(screen.getByText("Body one")).toBeInTheDocument();
+    expect(screen.getByText("Headline one")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /edit/i }));
+    const body = screen.getByDisplayValue("Body one");
+    await user.clear(body);
+    await user.type(body, "Body edited");
+    const headline = screen.getByTestId("input-headline-adCopy-0");
+    await user.clear(headline);
+    await user.type(headline, "Headline edited");
+    await user.click(screen.getByTestId("button-save-adCopy-0"));
+
+    await waitFor(() => expect(h.updateFn).toHaveBeenCalledTimes(1));
+    const arg = (h.updateFn as ReturnType<typeof vi.fn>).mock.calls[0][0] as {
+      data: { output: { adCopy: string[]; adCopyHeadlines: Array<string | null> } };
+    };
+    expect(arg.data.output.adCopy[0]).toBe("Body edited");
+    expect(arg.data.output.adCopyHeadlines[0]).toBe("Headline edited");
   });
 
   it("runs the ask-me-first clarify flow before generating", async () => {
