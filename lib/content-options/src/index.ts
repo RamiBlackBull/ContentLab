@@ -34,7 +34,8 @@ export type PositioningKey =
   | "curiosity_intrigue"
   | "social_proof"
   | "offer_urgency"
-  | "story_led";
+  | "story_led"
+  | "mechanism_led";
 
 export const POSITIONING_OPTIONS: Option<PositioningKey>[] = [
   { value: "problem_aware", label: "Problem-Aware" },
@@ -45,7 +46,22 @@ export const POSITIONING_OPTIONS: Option<PositioningKey>[] = [
   { value: "social_proof", label: "Social Proof" },
   { value: "offer_urgency", label: "Offer / Urgency" },
   { value: "story_led", label: "Story-Led" },
+  { value: "mechanism_led", label: "Mechanism-Led" },
 ];
+
+export type StageKey = "tof" | "mof" | "bof";
+
+export const STAGE_OPTIONS: Option<StageKey>[] = [
+  { value: "tof", label: "TOF" },
+  { value: "mof", label: "MOF" },
+  { value: "bof", label: "BOF" },
+];
+
+export const STAGE_TOOLTIP: Record<StageKey, string> = {
+  tof: "TOF (Top of Funnel): Cold audience who don't know you yet. Goal: stop the scroll, spark curiosity, grab attention.",
+  mof: "MOF (Middle of Funnel): Warmer audience aware of their problem. Goal: build trust, educate, show you can solve it.",
+  bof: "BOF (Bottom of Funnel): Ready-to-act audience who know you. Goal: prove it works and drive the decision.",
+};
 
 export type AdFormatKey = "image" | "video" | "carousel";
 

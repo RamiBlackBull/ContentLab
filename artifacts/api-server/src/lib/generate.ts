@@ -14,6 +14,7 @@ export interface GenerationInputs {
   service?: string | null;
   format?: string | null;
   positioning?: string | null;
+  stage?: string | null;
   toneOverride?: string | null;
   emojis?: boolean | null;
   transcript?: string | null;
@@ -41,6 +42,8 @@ const POSITIONING_GUIDANCE: Record<string, string> = {
     "Center a concrete offer with a genuine reason to act now. Only do this if a real offer, deal, or deadline is present in the brief. Never invent an offer, discount, or deadline.",
   story_led:
     "Frame it as a short, specific story or moment that carries the message.",
+  mechanism_led:
+    "Lead with the unique mechanism or how-it-works: the specific method, process, or reason this solution delivers results. Make the mechanism the hero of the angle.",
 };
 
 const NEVER_INVENT_OFFER =
@@ -190,6 +193,7 @@ function retrievalTags(inputs: GenerationInputs): string[] {
   if (inputs.platform) tags.push(inputs.platform);
   if (inputs.format) tags.push(inputs.format);
   if (inputs.positioning) tags.push(inputs.positioning);
+  if (inputs.stage) tags.push(inputs.stage.toLowerCase());
   if (inputs.length) tags.push(inputs.length);
   if (inputs.audience) tags.push(inputs.audience);
   if (inputs.extras) {
@@ -300,6 +304,7 @@ function userPromptForComponent(
   profile: string,
   toneLabel: string,
   singleAdcopyString = false,
+  chain?: { hook?: string; script?: string },
 ): string {
   const lines: string[] = [];
   if (hot) {
@@ -318,6 +323,7 @@ function userPromptForComponent(
   if (inputs.service) lines.push(`- Service / offer this content is about: ${inputs.service}`);
   if (inputs.audience) lines.push(`- Audience: ${inputs.audience}`);
   if (inputs.platform) lines.push(`- Platform: ${inputs.platform}`);
+  if (inputs.stage) lines.push(`- Funnel stage: ${inputs.stage.toUpperCase()}`);
   lines.push(`- Tone of voice to write in: ${toneLabel}`);
   if (inputs.length) lines.push(`- Desired length: ${inputs.length}`);
   if (inputs.cta) lines.push(`- CTA: ${inputs.cta}`);
@@ -348,6 +354,28 @@ function userPromptForComponent(
       lines.push("## Ad format (affects writing style only, not length)");
       lines.push(`- ${label}: ${formatGuidance}`);
     }
+  }
+
+  if (c === "script" && chain?.hook) {
+    lines.push("");
+    lines.push("## Hook to build on");
+    lines.push(chain.hook);
+    lines.push(
+      "The script's opening line MUST be this hook, adapted only for natural speech, and the payoff MUST deliver on it.",
+    );
+  }
+  if (c === "adcopy" && (chain?.hook || chain?.script)) {
+    lines.push("");
+    lines.push("## Source hook and script (for alignment)");
+    if (chain.hook) {
+      lines.push("Hook:");
+      lines.push(chain.hook);
+    }
+    if (chain.script) {
+      lines.push("Script:");
+      lines.push(chain.script);
+    }
+    lines.push("The ad copy must align with and reinforce this hook and script.");
   }
 
   if (inputs.transcript) {
@@ -609,6 +637,51 @@ export async function clarifyBrief(
   return trimmed;
 }
 
+// Turn the raw adCopy array (objects or strings) into sanitized bodies and
+// per-variation headlines, applying every platform cap and the Meta headline
+// guarantee. Shared by both the single-call and chained per-variation paths.
+function processAdcopyArray(
+  arr: unknown[],
+  inputs: GenerationInputs,
+  cap: number,
+): { bodies: string[]; headlines: Array<string | null>; isMeta: boolean } {
+  const caps = getPlatformCaps(inputs.platform);
+  const emojisOn = !!inputs.emojis;
+  const isMeta = inputs.platform === "meta";
+  const isTikTok = inputs.platform === "tiktok";
+  const bodies: string[] = [];
+  const headlines: Array<string | null> = [];
+  for (const item of arr.slice(0, cap)) {
+    let rawBody = "";
+    let rawHeadline = "";
+    if (item && typeof item === "object" && !Array.isArray(item)) {
+      const o = item as Record<string, unknown>;
+      rawBody =
+        typeof o["body"] === "string"
+          ? o["body"]
+          : typeof o["text"] === "string"
+            ? o["text"]
+            : "";
+      rawHeadline = typeof o["headline"] === "string" ? o["headline"] : "";
+    } else {
+      rawBody = String(item ?? "");
+    }
+    const body = sanitizeAdCopyBody(rawBody, caps.body, emojisOn, isTikTok);
+    bodies.push(body);
+    if (isMeta) {
+      // Meta must always deliver a non-null headline within its cap, even when
+      // the model returns a plain string or omits the headline.
+      const headline = rawHeadline
+        ? sanitizeAdCopyHeadline(rawHeadline, caps.headline, emojisOn)
+        : deriveHeadline(body, caps.headline);
+      headlines.push(headline);
+    } else {
+      headlines.push(rawHeadline ? sanitizeAdCopyHeadline(rawHeadline, caps.headline, emojisOn) : null);
+    }
+  }
+  return { bodies, headlines, isMeta };
+}
+
 export async function generate(
   mode: string,
   inputs: GenerationInputs,
@@ -626,7 +699,15 @@ export async function generate(
 
   const out: GenerationOutput = {};
   const debugComponents: GenerationDebug["components"] = [];
-  for (const c of components) {
+
+  // Run one model call for a component and return its raw text plus a debug
+  // entry. perVariation controls how many variations the prompt asks for, and
+  // chain optionally pins a source hook / script for combined modes.
+  const runComponentCall = async (
+    c: "hook" | "script" | "adcopy",
+    perVariation: number,
+    chain?: { hook?: string; script?: string },
+  ): Promise<{ text: string; debug: GenerationDebug["components"][number] }> => {
     const kb = await getKbContextForComponent({
       component: c,
       query: queryString,
@@ -636,62 +717,101 @@ export async function generate(
     });
     const sys = await getActivePrompt(c);
     const hot = hotContext(c, settings);
-    const user = userPromptForComponent(c, inputs, cap, kb.text, hot, profileContext, resolvedTone);
+    const user = userPromptForComponent(
+      c,
+      inputs,
+      perVariation,
+      kb.text,
+      hot,
+      profileContext,
+      resolvedTone,
+      false,
+      chain,
+    );
     const model = modelForComponent(c, settings);
     const temperature = tempForComponent(c, settings);
     const text = await callOnce(sys, user, model, temperature, settings.maxTokens);
-    debugComponents.push({
-      component: c,
-      model,
-      temperature,
-      systemPrompt: sys,
-      userPrompt: user,
-      rawResponse: text,
-      kb: kb.debug,
-    });
-    const parsed = extractJson(text) as Record<string, unknown>;
+    return {
+      text,
+      debug: {
+        component: c,
+        model,
+        temperature,
+        systemPrompt: sys,
+        userPrompt: user,
+        rawResponse: text,
+        kb: kb.debug,
+      },
+    };
+  };
+
+  for (const c of components) {
     if (c === "hook") {
+      // Hooks always stay a single batched call.
+      const { text, debug } = await runComponentCall(c, cap);
+      debugComponents.push(debug);
+      const parsed = extractJson(text) as Record<string, unknown>;
       const arr = Array.isArray(parsed["hooks"]) ? (parsed["hooks"] as unknown[]) : [];
       out.hooks = arr.slice(0, cap).map((s) => sanitizeText(String(s ?? "")));
     } else if (c === "script") {
-      const arr = Array.isArray(parsed["scripts"]) ? (parsed["scripts"] as unknown[]) : [];
-      out.scripts = arr.slice(0, cap).map((s) => sanitizeText(String(s ?? "")));
-    } else {
-      const arr = Array.isArray(parsed["adCopy"]) ? (parsed["adCopy"] as unknown[]) : [];
-      const caps = getPlatformCaps(inputs.platform);
-      const emojisOn = !!inputs.emojis;
-      const isMeta = inputs.platform === "meta";
-      const isTikTok = inputs.platform === "tiktok";
-      const bodies: string[] = [];
-      const headlines: Array<string | null> = [];
-      for (const item of arr.slice(0, cap)) {
-        let rawBody = "";
-        let rawHeadline = "";
-        if (item && typeof item === "object" && !Array.isArray(item)) {
-          const o = item as Record<string, unknown>;
-          rawBody =
-            typeof o["body"] === "string"
-              ? o["body"]
-              : typeof o["text"] === "string"
-                ? o["text"]
-                : "";
-          rawHeadline = typeof o["headline"] === "string" ? o["headline"] : "";
-        } else {
-          rawBody = String(item ?? "");
+      const chained = components.includes("hook") && (out.hooks?.length ?? 0) > 0;
+      if (chained) {
+        // One concurrent call per requested variation, each script built on its
+        // paired hook (falling back to the first hook when fewer were returned).
+        const hooks = out.hooks!;
+        const results = await Promise.all(
+          Array.from({ length: cap }, (_, i) =>
+            runComponentCall(c, 1, { hook: hooks[i] ?? hooks[0] }),
+          ),
+        );
+        const scripts: string[] = [];
+        for (const r of results) {
+          debugComponents.push(r.debug);
+          const parsed = extractJson(r.text) as Record<string, unknown>;
+          const arr = Array.isArray(parsed["scripts"]) ? (parsed["scripts"] as unknown[]) : [];
+          scripts.push(sanitizeText(String(arr[0] ?? "")));
         }
-        const body = sanitizeAdCopyBody(rawBody, caps.body, emojisOn, isTikTok);
-        bodies.push(body);
-        if (isMeta) {
-          // Meta must always deliver a non-null headline within its cap, even when
-          // the model returns a plain string or omits the headline.
-          const headline = rawHeadline
-            ? sanitizeAdCopyHeadline(rawHeadline, caps.headline, emojisOn)
-            : deriveHeadline(body, caps.headline);
-          headlines.push(headline);
-        } else {
-          headlines.push(rawHeadline ? sanitizeAdCopyHeadline(rawHeadline, caps.headline, emojisOn) : null);
-        }
+        out.scripts = scripts;
+      } else {
+        const { text, debug } = await runComponentCall(c, cap);
+        debugComponents.push(debug);
+        const parsed = extractJson(text) as Record<string, unknown>;
+        const arr = Array.isArray(parsed["scripts"]) ? (parsed["scripts"] as unknown[]) : [];
+        out.scripts = arr.slice(0, cap).map((s) => sanitizeText(String(s ?? "")));
       }
+    } else {
+      const chained =
+        components.includes("hook") &&
+        components.includes("script") &&
+        (out.scripts?.length ?? 0) > 0;
+      let arr: unknown[];
+      if (chained) {
+        // One concurrent call per requested variation, each aligned to its
+        // paired hook+script (falling back to the first when fewer were returned).
+        const scripts = out.scripts!;
+        const hooks = out.hooks ?? [];
+        const results = await Promise.all(
+          Array.from({ length: cap }, (_, i) =>
+            runComponentCall(c, 1, {
+              hook: hooks[i] ?? hooks[0],
+              script: scripts[i] ?? scripts[0],
+            }),
+          ),
+        );
+        arr = [];
+        for (const r of results) {
+          debugComponents.push(r.debug);
+          const parsed = extractJson(r.text) as Record<string, unknown>;
+          const a = Array.isArray(parsed["adCopy"]) ? (parsed["adCopy"] as unknown[]) : [];
+          arr.push(a[0]);
+        }
+      } else {
+        const { text, debug } = await runComponentCall(c, cap);
+        debugComponents.push(debug);
+        const parsed = extractJson(text) as Record<string, unknown>;
+        arr = Array.isArray(parsed["adCopy"]) ? (parsed["adCopy"] as unknown[]) : [];
+      }
+      const { bodies, headlines, isMeta } = processAdcopyArray(arr, inputs, cap);
       out.adCopy = bodies;
       if (isMeta || headlines.some((h) => h !== null)) {
         out.adCopyHeadlines = headlines;

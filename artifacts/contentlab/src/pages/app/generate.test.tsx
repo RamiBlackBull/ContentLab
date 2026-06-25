@@ -175,51 +175,57 @@ describe("Create page – results-pane render precedence", () => {
   });
 });
 
-describe("Create page – Ad Copy source validation", () => {
-  it("auto-expands advanced options when Ad Copy is selected", async () => {
+describe("Create page – Ad Copy transcript field", () => {
+  it("shows the transcript field only when the ad format is Video", async () => {
     const user = userEvent.setup();
     renderGenerate();
-    // The source field is mounted but collapsed (hidden) until expanded.
-    const trigger = screen.getByText("Advanced options").closest("button")!;
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByTestId("textarea-transcript")).not.toBeVisible();
-
+    // Open advanced options so the (conditional) transcript field can render.
+    await user.click(screen.getByText("Advanced options"));
     await user.click(screen.getByTestId("button-mode-adcopy"));
 
-    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "true"));
-    expect(screen.getByTestId("textarea-transcript")).toBeVisible();
-    expect(screen.getByText(/Ad Copy needs source material/i)).toBeInTheDocument();
+    // No format chosen yet: transcript is hidden for Ad Copy.
+    expect(screen.queryByTestId("textarea-transcript")).not.toBeInTheDocument();
+
+    // Image / carousel formats keep it hidden.
+    await user.selectOptions(screen.getByTestId("select-format"), "image");
+    expect(screen.queryByTestId("textarea-transcript")).not.toBeInTheDocument();
+
+    // Video reveals it with the recommended helper text.
+    await user.selectOptions(screen.getByTestId("select-format"), "video");
+    expect(await screen.findByTestId("textarea-transcript")).toBeVisible();
+    expect(
+      screen.getByText(/paste your video transcript so the ad copy matches your video/i),
+    ).toBeInTheDocument();
   });
 
-  it("blocks generation and highlights the field when source is empty", async () => {
+  it("generates Ad Copy without any source material", async () => {
     const user = userEvent.setup();
     renderGenerate();
     await fillTopic(user);
     await user.click(screen.getByTestId("button-mode-adcopy"));
+    await user.selectOptions(screen.getByTestId("select-format"), "image");
     await user.click(screen.getByTestId("button-generate"));
 
-    expect(
-      await screen.findByText(/Paste a transcript or notes here to continue/i),
-    ).toBeInTheDocument();
-    expect(h.createFn).not.toHaveBeenCalled();
+    await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(1));
   });
 
-  it("allows generation once source material is provided", async () => {
+  it("includes the transcript in the payload when provided for a Video ad", async () => {
     const user = userEvent.setup();
     renderGenerate();
     await fillTopic(user);
     await user.click(screen.getByTestId("button-mode-adcopy"));
+    await user.selectOptions(screen.getByTestId("select-format"), "video");
     await user.type(
       await screen.findByTestId("textarea-transcript"),
       "Here is a transcript to write ad copy from.",
     );
-    await user.selectOptions(screen.getByTestId("select-format"), "video");
     await user.click(screen.getByTestId("button-generate"));
 
     await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(1));
-    expect(
-      screen.queryByText(/Paste a transcript or notes here to continue/i),
-    ).not.toBeInTheDocument();
+    const vars = (h.createFn as ReturnType<typeof vi.fn>).mock.calls[0][0] as {
+      data: { inputs: { transcript?: string } };
+    };
+    expect(vars.data.inputs.transcript).toBe("Here is a transcript to write ad copy from.");
   });
 });
 

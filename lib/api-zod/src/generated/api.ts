@@ -250,6 +250,15 @@ export const ListGenerationsResponseItem = zod.object({
         zod.literal("social_proof"),
         zod.literal("offer_urgency"),
         zod.literal("story_led"),
+        zod.literal("mechanism_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    stage: zod
+      .union([
+        zod.literal("tof"),
+        zod.literal("mof"),
+        zod.literal("bof"),
         zod.literal(null),
       ])
       .nullish(),
@@ -326,6 +335,15 @@ export const CreateGenerationBody = zod.object({
         zod.literal("social_proof"),
         zod.literal("offer_urgency"),
         zod.literal("story_led"),
+        zod.literal("mechanism_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    stage: zod
+      .union([
+        zod.literal("tof"),
+        zod.literal("mof"),
+        zod.literal("bof"),
         zod.literal(null),
       ])
       .nullish(),
@@ -394,6 +412,15 @@ export const GetGenerationResponse = zod.object({
         zod.literal("social_proof"),
         zod.literal("offer_urgency"),
         zod.literal("story_led"),
+        zod.literal("mechanism_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    stage: zod
+      .union([
+        zod.literal("tof"),
+        zod.literal("mof"),
+        zod.literal("bof"),
         zod.literal(null),
       ])
       .nullish(),
@@ -485,6 +512,15 @@ export const UpdateGenerationVariationsResponse = zod.object({
         zod.literal("social_proof"),
         zod.literal("offer_urgency"),
         zod.literal("story_led"),
+        zod.literal("mechanism_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    stage: zod
+      .union([
+        zod.literal("tof"),
+        zod.literal("mof"),
+        zod.literal("bof"),
         zod.literal(null),
       ])
       .nullish(),
@@ -568,6 +604,15 @@ export const RefineGenerationVariationResponse = zod.object({
         zod.literal("social_proof"),
         zod.literal("offer_urgency"),
         zod.literal("story_led"),
+        zod.literal("mechanism_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    stage: zod
+      .union([
+        zod.literal("tof"),
+        zod.literal("mof"),
+        zod.literal("bof"),
         zod.literal(null),
       ])
       .nullish(),
@@ -642,6 +687,15 @@ export const ClarifyGenerationBody = zod.object({
         zod.literal("social_proof"),
         zod.literal("offer_urgency"),
         zod.literal("story_led"),
+        zod.literal("mechanism_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    stage: zod
+      .union([
+        zod.literal("tof"),
+        zod.literal("mof"),
+        zod.literal("bof"),
         zod.literal(null),
       ])
       .nullish(),
@@ -997,6 +1051,15 @@ export const TestPromptBody = zod.object({
         zod.literal("social_proof"),
         zod.literal("offer_urgency"),
         zod.literal("story_led"),
+        zod.literal("mechanism_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    stage: zod
+      .union([
+        zod.literal("tof"),
+        zod.literal("mof"),
+        zod.literal("bof"),
         zod.literal(null),
       ])
       .nullish(),

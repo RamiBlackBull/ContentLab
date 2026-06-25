@@ -20,6 +20,7 @@ import {
   GenerationInputs,
   GenerationInputsFormat,
   GenerationInputsPositioning,
+  GenerationInputsStage,
   GenerationInputsToneOverride,
   GenerationOutput,
   QuotaError,
@@ -29,6 +30,8 @@ import {
   PLATFORM_OPTIONS,
   FORMAT_OPTIONS,
   POSITIONING_OPTIONS,
+  STAGE_OPTIONS,
+  STAGE_TOOLTIP,
   TONE_OPTIONS,
   getPlatformCaps,
 } from "@workspace/content-options";
@@ -40,6 +43,7 @@ import {
   Disclosure,
   Modal,
   Spinner,
+  Tooltip,
 } from "@heroui/react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -57,6 +61,7 @@ import {
   Zap,
   Edit2,
   X,
+  Info,
 } from "lucide-react";
 
 const formSchema = z.object({
@@ -111,11 +116,9 @@ export default function Generate() {
   const [upgradeReason, setUpgradeReason] = useState("");
   const resultsTopRef = useRef<HTMLDivElement>(null);
 
-  // Source material ("Advanced options") expansion + inline validation
+  // Source material ("Advanced options") expansion. The transcript is optional;
+  // for Ad Copy it only shows when the ad format is Video.
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [transcriptError, setTranscriptError] = useState(false);
-  const transcriptRef = useRef<HTMLTextAreaElement>(null);
-  const modeNeedsSource = mode === CreateGenerationBodyMode.adcopy;
 
   // "Ask me first" clarifying-questions flow
   const [askFirst, setAskFirst] = useState(false);
@@ -129,10 +132,12 @@ export default function Generate() {
   const [serviceSelect, setServiceSelect] = useState("");
   const [serviceText, setServiceText] = useState("");
   const [positioning, setPositioning] = useState("");
+  const [stage, setStage] = useState("");
   const [toneOverride, setToneOverride] = useState("");
   const [adFormat, setAdFormat] = useState("");
   const [formatError, setFormatError] = useState(false);
   const [emojis, setEmojis] = useState(false);
+  const showTranscript = mode !== CreateGenerationBodyMode.adcopy || adFormat === "video";
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -198,15 +203,6 @@ export default function Generate() {
       toast({ variant: "destructive", title: "Pick a platform to continue" });
       return;
     }
-    if (mode === CreateGenerationBodyMode.adcopy && !(values.transcript ?? "").trim()) {
-      setAdvancedOpen(true);
-      setTranscriptError(true);
-      setTimeout(() => {
-        transcriptRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-        transcriptRef.current?.focus();
-      }, 80);
-      return;
-    }
     if (mode === CreateGenerationBodyMode.adcopy && !adFormat) {
       setFormatError(true);
       toast({ variant: "destructive", title: "Pick an ad format to continue" });
@@ -224,6 +220,7 @@ export default function Generate() {
     const serviceParts = [serviceSelect.trim(), serviceText.trim()].filter(Boolean);
     if (serviceParts.length) inputs.service = serviceParts.join("; ");
     if (positioning) inputs.positioning = positioning as GenerationInputsPositioning;
+    if (stage) inputs.stage = stage as GenerationInputsStage;
     if (toneOverride) inputs.toneOverride = toneOverride as GenerationInputsToneOverride;
     if (mode === CreateGenerationBodyMode.adcopy) {
       inputs.format = adFormat as GenerationInputsFormat;
@@ -303,9 +300,6 @@ export default function Generate() {
   const handleModeChange = (next: CreateGenerationBodyMode) => {
     if (next === mode) return;
     setMode(next);
-    setTranscriptError(false);
-    // Surface the required source field as soon as a source-needing mode is picked.
-    if (next === CreateGenerationBodyMode.adcopy) setAdvancedOpen(true);
   };
 
   const handleStartOver = () => {
@@ -325,12 +319,12 @@ export default function Generate() {
     setResultsPlatform(null);
     lastInputsRef.current = null;
     setVariationIdx({});
-    setTranscriptError(false);
     setAdvancedOpen(false);
     setPlatformError(false);
     setServiceSelect("");
     setServiceText("");
     setPositioning("");
+    setStage("");
     setToneOverride("");
     setAdFormat("");
     setFormatError(false);
@@ -745,6 +739,39 @@ export default function Generate() {
                 </div>
               </div>
 
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <FieldLabel>Funnel stage</FieldLabel>
+                  <Tooltip>
+                    <Tooltip.Trigger>
+                      <button
+                        type="button"
+                        aria-label="What is funnel stage?"
+                        data-testid="tooltip-stage-trigger"
+                        className="mb-1.5 inline-flex cursor-help"
+                        style={{ color: "var(--muted)" }}
+                      >
+                        <Info className="h-3.5 w-3.5" />
+                      </button>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content className="max-w-xs text-left">
+                      <div className="space-y-1.5">
+                        <p>{STAGE_TOOLTIP.tof}</p>
+                        <p>{STAGE_TOOLTIP.mof}</p>
+                        <p>{STAGE_TOOLTIP.bof}</p>
+                      </div>
+                    </Tooltip.Content>
+                  </Tooltip>
+                </div>
+                <KeyedSelect
+                  value={stage}
+                  options={STAGE_OPTIONS}
+                  placeholder="Let the AI decide"
+                  onChange={setStage}
+                  testId="select-stage"
+                />
+              </div>
+
               {mode === CreateGenerationBodyMode.adcopy && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -802,28 +829,11 @@ export default function Generate() {
                 />
               </div>
 
-              {modeNeedsSource && (
-                <Alert status="warning">
-                  <Alert.Indicator>
-                    <AlertCircle className="h-5 w-5" />
-                  </Alert.Indicator>
-                  <Alert.Content>
-                    <Alert.Title>Ad Copy needs source material</Alert.Title>
-                    <Alert.Description>
-                      Add a transcript or notes below so the AI has something to write from.
-                    </Alert.Description>
-                  </Alert.Content>
-                </Alert>
-              )}
-
               <Disclosure isExpanded={advancedOpen} onExpandedChange={setAdvancedOpen}>
                 <Disclosure.Heading>
                   <Disclosure.Trigger className="flex w-full items-center justify-between rounded-md border border-dashed px-3 py-2 text-sm transition" style={{ borderColor: "var(--border)", color: "var(--muted)" }}>
                     <span>
                       Advanced options
-                      {modeNeedsSource && (
-                        <span style={{ color: "var(--danger)" }}> *</span>
-                      )}
                     </span>
                     <Disclosure.Indicator>
                       <ChevronDown className="h-4 w-4" />
@@ -840,37 +850,28 @@ export default function Generate() {
                       <FieldLabel small>Call to action</FieldLabel>
                       <input type="text" placeholder="e.g. Click link in bio" data-testid="input-cta" className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("cta")} />
                     </div>
-                    <div>
-                      <FieldLabel small required={modeNeedsSource}>
-                        Source transcript / notes
-                      </FieldLabel>
-                      <textarea
-                        rows={4}
-                        placeholder="Paste a transcript, blog post, or notes to use as source material..."
-                        data-testid="textarea-transcript"
-                        className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 resize-y transition"
-                        style={{
-                          background: "var(--field-background)",
-                          color: "var(--foreground)",
-                          borderColor: transcriptError ? "var(--danger)" : "var(--border)",
-                          boxShadow: transcriptError ? "0 0 0 2px var(--danger)" : undefined,
-                        }}
-                        {...register("transcript", {
-                          onChange: () => {
-                            if (transcriptError) setTranscriptError(false);
-                          },
-                        })}
-                        ref={(el) => {
-                          register("transcript").ref(el);
-                          transcriptRef.current = el;
-                        }}
-                      />
-                      {transcriptError && (
-                        <p className="text-xs mt-1.5" style={{ color: "var(--danger)" }}>
-                          Ad Copy needs source material. Paste a transcript or notes here to continue.
-                        </p>
-                      )}
-                    </div>
+                    {showTranscript && (
+                      <div>
+                        <FieldLabel small>Source transcript / notes</FieldLabel>
+                        <textarea
+                          rows={4}
+                          placeholder="Paste a transcript, blog post, or notes to use as source material..."
+                          data-testid="textarea-transcript"
+                          className="w-full rounded-md border px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 resize-y transition"
+                          style={{
+                            background: "var(--field-background)",
+                            color: "var(--foreground)",
+                            borderColor: "var(--border)",
+                          }}
+                          {...register("transcript")}
+                        />
+                        {mode === CreateGenerationBodyMode.adcopy && adFormat === "video" && (
+                          <p className="text-xs mt-1.5" style={{ color: "var(--muted)" }}>
+                            Recommended: paste your video transcript so the ad copy matches your video.
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {genFields.map((f) => (
                       <DynamicGenField
                         key={f.id}

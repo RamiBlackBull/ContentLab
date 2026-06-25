@@ -184,6 +184,20 @@ export const GenerationInputsPositioning = {
   social_proof: "social_proof",
   offer_urgency: "offer_urgency",
   story_led: "story_led",
+  mechanism_led: "mechanism_led",
+} as const;
+
+/**
+ * @nullable
+ */
+export type GenerationInputsStage =
+  | (typeof GenerationInputsStage)[keyof typeof GenerationInputsStage]
+  | null;
+
+export const GenerationInputsStage = {
+  tof: "tof",
+  mof: "mof",
+  bof: "bof",
 } as const;
 
 /**
@@ -231,6 +245,8 @@ export interface GenerationInputs {
   format?: GenerationInputsFormat;
   /** @nullable */
   positioning?: GenerationInputsPositioning;
+  /** @nullable */
+  stage?: GenerationInputsStage;
   /** @nullable */
   emojis?: boolean | null;
   /** @nullable */

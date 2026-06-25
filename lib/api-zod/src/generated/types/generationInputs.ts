@@ -9,6 +9,7 @@ import type { GenerationInputsClarifyAnswersItem } from "./generationInputsClari
 import type { GenerationInputsExtras } from "./generationInputsExtras";
 import type { GenerationInputsFormat } from "./generationInputsFormat";
 import type { GenerationInputsPositioning } from "./generationInputsPositioning";
+import type { GenerationInputsStage } from "./generationInputsStage";
 import type { GenerationInputsToneOverride } from "./generationInputsToneOverride";
 
 export interface GenerationInputs {
@@ -31,6 +32,8 @@ export interface GenerationInputs {
   format?: GenerationInputsFormat;
   /** @nullable */
   positioning?: GenerationInputsPositioning;
+  /** @nullable */
+  stage?: GenerationInputsStage;
   /** @nullable */
   emojis?: boolean | null;
   /** @nullable */

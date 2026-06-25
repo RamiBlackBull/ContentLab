@@ -36,6 +36,7 @@ export * from "./generationInputsClarifyAnswersItem";
 export * from "./generationInputsExtras";
 export * from "./generationInputsFormat";
 export * from "./generationInputsPositioning";
+export * from "./generationInputsStage";
 export * from "./generationInputsToneOverride";
 export * from "./generationOutput";
 export * from "./getUsageStatsParams";

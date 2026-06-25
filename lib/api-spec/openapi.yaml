@@ -1139,8 +1139,12 @@ components:
               social_proof,
               offer_urgency,
               story_led,
+              mechanism_led,
               null,
             ]
+        stage:
+          type: ["string", "null"]
+          enum: [tof, mof, bof, null]
         emojis:
           type: ["boolean", "null"]
         toneOverride:

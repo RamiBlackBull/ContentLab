@@ -22,4 +22,5 @@ export const GenerationInputsPositioning = {
   social_proof: "social_proof",
   offer_urgency: "offer_urgency",
   story_led: "story_led",
+  mechanism_led: "mechanism_led",
 } as const;
