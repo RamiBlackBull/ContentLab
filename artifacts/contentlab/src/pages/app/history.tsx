@@ -1,22 +1,32 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { format, isToday, isYesterday, isThisWeek } from "date-fns";
+import {
+  format,
+  isSameDay,
+  isSameWeek,
+  differenceInCalendarDays,
+} from "date-fns";
 import {
   useListGenerations,
   useDeleteGeneration,
   useUpdateGenerationVariations,
   getListGenerationsQueryKey,
   Generation,
+  GenerationInputs,
   GenerationOutput,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Button,
-  Card,
   Chip,
+  Drawer,
+  ListBox,
   Modal,
+  SearchField,
+  Select,
   Skeleton,
   Spinner,
+  Table,
   TextArea,
 } from "@heroui/react";
 import { useToast } from "@/hooks/use-toast";
@@ -28,7 +38,193 @@ import {
   CheckCircle2,
   ArrowRight,
   X,
+  RotateCcw,
 } from "lucide-react";
+
+/* ------------------------------------------------------------------ */
+/* Pure helpers (exported for unit tests)                              */
+/* ------------------------------------------------------------------ */
+
+export type OutputType = "hooks" | "scripts" | "adCopy";
+export type TypeFilter = "all" | OutputType;
+export type DatePreset = "all" | "today" | "yesterday" | "7d" | "30d";
+export type DateBucket = "Today" | "Yesterday" | "This Week" | "Older";
+
+export type HistoryFilters = {
+  query: string;
+  datePreset: DatePreset;
+  type: TypeFilter;
+  service: string;
+  platform: string;
+};
+
+export const DEFAULT_FILTERS: HistoryFilters = {
+  query: "",
+  datePreset: "all",
+  type: "all",
+  service: "all",
+  platform: "all",
+};
+
+const OUTPUT_TYPE_LABEL: Record<OutputType, string> = {
+  hooks: "Hooks",
+  scripts: "Scripts",
+  adCopy: "Ad Copy",
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function getOutputTypes(gen: Generation): OutputType[] {
+  const types: OutputType[] = [];
+  if (gen.output?.hooks?.length) types.push("hooks");
+  if (gen.output?.scripts?.length) types.push("scripts");
+  if (gen.output?.adCopy?.length) types.push("adCopy");
+  return types;
+}
+
+function friendlyMode(mode: string): string {
+  const cleaned = mode.replace(/_/g, " ").trim();
+  if (!cleaned) return "Generation";
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+export function getTypeLabel(gen: Generation): string {
+  const types = getOutputTypes(gen);
+  if (types.length === 0) return friendlyMode(gen.mode);
+  return types.map((t) => OUTPUT_TYPE_LABEL[t]).join(" + ");
+}
+
+export function getDateBucket(date: Date, now: Date = new Date()): DateBucket {
+  const diff = differenceInCalendarDays(now, date);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  if (isSameWeek(date, now, { weekStartsOn: 1 }) && date.getTime() <= now.getTime())
+    return "This Week";
+  return "Older";
+}
+
+export function matchesDatePreset(
+  date: Date,
+  preset: DatePreset,
+  now: Date = new Date(),
+): boolean {
+  switch (preset) {
+    case "all":
+      return true;
+    case "today":
+      return isSameDay(date, now);
+    case "yesterday":
+      return differenceInCalendarDays(now, date) === 1;
+    case "7d":
+      return date.getTime() >= now.getTime() - 7 * DAY_MS;
+    case "30d":
+      return date.getTime() >= now.getTime() - 30 * DAY_MS;
+    default:
+      return true;
+  }
+}
+
+export function filterGenerations(
+  list: Generation[],
+  filters: HistoryFilters,
+  now: Date = new Date(),
+): Generation[] {
+  const query = filters.query.trim().toLowerCase();
+  return list.filter((gen) => {
+    if (query && !(gen.inputs.topic ?? "").toLowerCase().includes(query)) {
+      return false;
+    }
+    if (filters.type !== "all" && !getOutputTypes(gen).includes(filters.type)) {
+      return false;
+    }
+    if (
+      filters.service !== "all" &&
+      (gen.inputs.service ?? "") !== filters.service
+    ) {
+      return false;
+    }
+    if (
+      filters.platform !== "all" &&
+      (gen.inputs.platform ?? "") !== filters.platform
+    ) {
+      return false;
+    }
+    if (!matchesDatePreset(new Date(gen.createdAt), filters.datePreset, now)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+const BUCKET_ORDER: DateBucket[] = ["Today", "Yesterday", "This Week", "Older"];
+
+function groupByBucket(
+  list: Generation[],
+  now: Date = new Date(),
+): [DateBucket, Generation[]][] {
+  const buckets: Record<DateBucket, Generation[]> = {
+    Today: [],
+    Yesterday: [],
+    "This Week": [],
+    Older: [],
+  };
+  list.forEach((gen) => {
+    buckets[getDateBucket(new Date(gen.createdAt), now)].push(gen);
+  });
+  return BUCKET_ORDER.filter((b) => buckets[b].length > 0).map((b) => [
+    b,
+    buckets[b],
+  ]);
+}
+
+const DATE_PRESETS: { value: DatePreset; label: string }[] = [
+  { value: "all", label: "Any time" },
+  { value: "today", label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
+  { value: "7d", label: "Last 7 days" },
+  { value: "30d", label: "Last 30 days" },
+];
+
+const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
+  { value: "all", label: "All types" },
+  { value: "hooks", label: "Hooks" },
+  { value: "scripts", label: "Scripts" },
+  { value: "adCopy", label: "Ad Copy" },
+];
+
+const COLUMN_COUNT = 7;
+
+/* Theme helper: overlays portal outside the .bb-theme scope, so they
+   need the class re-applied to pick up the BlackBull tokens. */
+function overlayThemeClass(): string {
+  if (
+    typeof document !== "undefined" &&
+    document.documentElement.classList.contains("dark")
+  ) {
+    return "bb-theme dark";
+  }
+  return "bb-theme";
+}
+
+function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return true;
+    return window.matchMedia("(min-width: 768px)").matches;
+  });
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mql = window.matchMedia("(min-width: 768px)");
+    const handler = () => setIsDesktop(mql.matches);
+    handler();
+    mql.addEventListener("change", handler);
+    return () => mql.removeEventListener("change", handler);
+  }, []);
+  return isDesktop;
+}
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 
 export default function History() {
   const { data: generations, isLoading } = useListGenerations();
@@ -36,79 +232,68 @@ export default function History() {
   const updateGeneration = useUpdateGenerationVariations();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const isDesktop = useIsDesktop();
 
+  const [filters, setFilters] = useState<HistoryFilters>(DEFAULT_FILTERS);
   const [selectedGen, setSelectedGen] = useState<Generation | null>(null);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-48" />
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32 w-full" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const all = useMemo(() => generations ?? [], [generations]);
 
-  if (!generations || generations.length === 0) {
-    return (
-      <div className="space-y-6">
-        <h1
-          className="text-2xl md:text-3xl font-semibold"
-          style={{ color: "var(--foreground)" }}
-        >
-          History
-        </h1>
-        <Card className="border-dashed">
-          <Card.Content className="flex flex-col items-center justify-center p-12 text-center">
-            <div
-              className="h-16 w-16 rounded-full flex items-center justify-center mb-6"
-              style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
-            >
-              <FileText className="h-8 w-8" />
-            </div>
-            <h2 className="text-xl font-semibold mb-2">No generations yet</h2>
-            <p className="mb-6 max-w-md" style={{ color: "var(--muted)" }}>
-              Your content generation history will appear here. Create your first
-              piece to get started.
-            </p>
-            <Link href="/">
-              <Button variant="primary" className="rounded-lg">
-                Create Generation <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-          </Card.Content>
-        </Card>
-      </div>
-    );
-  }
+  const serviceOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          all
+            .map((g) => g.inputs.service)
+            .filter((s): s is string => Boolean(s)),
+        ),
+      ).sort(),
+    [all],
+  );
+  const platformOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          all
+            .map((g) => g.inputs.platform)
+            .filter((p): p is string => Boolean(p)),
+        ),
+      ).sort(),
+    [all],
+  );
 
-  const groups: Record<string, Generation[]> = {
-    Today: [],
-    Yesterday: [],
-    "This Week": [],
-    Older: [],
+  const filtered = useMemo(
+    () => filterGenerations(all, filters),
+    [all, filters],
+  );
+  const grouped = useMemo(() => groupByBucket(filtered), [filtered]);
+
+  const filtersActive =
+    filters.query !== DEFAULT_FILTERS.query ||
+    filters.datePreset !== DEFAULT_FILTERS.datePreset ||
+    filters.type !== DEFAULT_FILTERS.type ||
+    filters.service !== DEFAULT_FILTERS.service ||
+    filters.platform !== DEFAULT_FILTERS.platform;
+
+  const resetFilters = () => setFilters(DEFAULT_FILTERS);
+
+  const openDetail = (gen: Generation) => {
+    setSelectedGen(gen);
+    setDetailOpen(true);
   };
-  generations.forEach((gen) => {
-    const date = new Date(gen.createdAt);
-    if (isToday(date)) groups["Today"].push(gen);
-    else if (isYesterday(date)) groups["Yesterday"].push(gen);
-    else if (isThisWeek(date)) groups["This Week"].push(gen);
-    else groups["Older"].push(gen);
-  });
 
   const handleDelete = (id: number) => {
     deleteGeneration.mutate(
       { id },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
+          queryClient.invalidateQueries({
+            queryKey: getListGenerationsQueryKey(),
+          });
           toast({ title: "Generation deleted" });
-          if (selectedGen?.id === id) setDialogOpen(false);
+          if (selectedGen?.id === id) setDetailOpen(false);
           setConfirmDeleteId(null);
         },
         onError: () => {
@@ -118,7 +303,11 @@ export default function History() {
     );
   };
 
-  const handleSaveEdit = (type: keyof GenerationOutput, idx: number, newText: string) => {
+  const handleSaveEdit = (
+    type: keyof GenerationOutput,
+    idx: number,
+    newText: string,
+  ) => {
     if (!selectedGen) return;
     const newOutput = { ...selectedGen.output };
     if (newOutput[type] && Array.isArray(newOutput[type])) {
@@ -131,7 +320,9 @@ export default function History() {
       {
         onSuccess: () => {
           setSelectedGen({ ...selectedGen, output: newOutput });
-          queryClient.invalidateQueries({ queryKey: getListGenerationsQueryKey() });
+          queryClient.invalidateQueries({
+            queryKey: getListGenerationsQueryKey(),
+          });
           toast({ title: "Saved" });
         },
         onError: () => {
@@ -146,210 +337,354 @@ export default function History() {
     toast({ title: "Copied to clipboard" });
   };
 
-  return (
-    <div className="space-y-8 pb-12">
-      <div>
-        <h1
-          className="text-2xl md:text-3xl font-semibold"
-          style={{ color: "var(--foreground)" }}
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (all.length === 0) {
+    return (
+      <div className="space-y-6">
+        <PageHeading />
+        <div
+          className="rounded-xl border border-dashed flex flex-col items-center justify-center p-12 text-center"
+          style={{ borderColor: "var(--border)", background: "var(--surface)" }}
         >
-          History
-        </h1>
-        <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>
-          Review and manage your past generations.
-        </p>
+          <div
+            className="h-16 w-16 rounded-full flex items-center justify-center mb-6"
+            style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+          >
+            <FileText className="h-8 w-8" />
+          </div>
+          <h2 className="text-xl font-semibold mb-2">No generations yet</h2>
+          <p className="mb-6 max-w-md" style={{ color: "var(--muted)" }}>
+            Your content generation history will appear here. Create your first
+            piece to get started.
+          </p>
+          <Link href="/">
+            <Button variant="primary" className="rounded-lg">
+              Create Generation <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
       </div>
+    );
+  }
 
-      <div className="space-y-10">
-        {Object.entries(groups).map(([groupName, items]) => {
-          if (items.length === 0) return null;
-          return (
-            <div key={groupName} className="space-y-4">
-              <h2
-                className="text-xs font-semibold uppercase tracking-wider"
-                style={{ color: "var(--muted)" }}
-              >
-                {groupName}
-              </h2>
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {items.map((gen) => (
-                  <Card
-                    key={gen.id}
-                    className="cursor-pointer transition-colors flex flex-col h-full hover:shadow-sm"
-                    onClick={() => {
-                      setSelectedGen(gen);
-                      setDialogOpen(true);
-                    }}
-                    data-testid={`card-generation-${gen.id}`}
-                  >
-                    <Card.Header className="pb-2">
-                      <div className="flex justify-between items-start gap-2">
-                        <Chip size="sm" variant="soft" className="capitalize">
-                          {gen.mode.replace(/_/g, " ")}
-                        </Chip>
-                        <span className="text-xs" style={{ color: "var(--muted)" }}>
-                          {format(new Date(gen.createdAt), "MMM d, h:mm a")}
-                        </span>
-                      </div>
-                      <Card.Title className="text-base leading-snug mt-2 line-clamp-2">
-                        {gen.inputs.topic}
-                      </Card.Title>
-                    </Card.Header>
-                    <Card.Content className="flex-1">
-                      <div
-                        className="text-sm line-clamp-3"
-                        style={{ color: "var(--muted)" }}
-                      >
-                        {gen.inputs.transcript ||
-                          gen.inputs.audience ||
-                          "No additional context"}
-                      </div>
-                    </Card.Content>
-                    <Card.Footer
-                      className="pt-2 border-t text-xs flex justify-between items-center"
-                      style={{ borderColor: "var(--border)", color: "var(--muted)" }}
-                    >
-                      <span>{gen.variations} variations</span>
-                      <span onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 w-7 p-0"
-                          onPress={() => setConfirmDeleteId(gen.id)}
-                          data-testid={`button-delete-${gen.id}`}
-                          aria-label="Delete generation"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" style={{ color: "var(--danger)" }} />
-                        </Button>
-                      </span>
-                    </Card.Footer>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+  return (
+    <div className="space-y-6 pb-12">
+      <PageHeading />
 
-      {/* Detail modal */}
-      <Modal isOpen={dialogOpen} onOpenChange={setDialogOpen}>
-        <Modal.Backdrop />
-        <Modal.Container placement="center" size="lg" scroll="inside">
-          <Modal.Dialog aria-label="Generation details">
-            <div
-              className="bb-theme"
-              style={{ background: "var(--overlay)", color: "var(--foreground)" }}
+      {/* Filter bar */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
+          <SearchField
+            aria-label="Search by topic"
+            value={filters.query}
+            onChange={(query) => setFilters((f) => ({ ...f, query }))}
+            className="w-full sm:max-w-xs"
+          >
+            <SearchField.Group className="h-10 rounded-lg">
+              <SearchField.SearchIcon />
+              <SearchField.Input
+                placeholder="Search topics"
+                data-testid="input-search-history"
+              />
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
+
+          <FilterSelect
+            ariaLabel="Filter by date"
+            testId="select-filter-date"
+            value={filters.datePreset}
+            options={DATE_PRESETS}
+            onChange={(v) =>
+              setFilters((f) => ({ ...f, datePreset: v as DatePreset }))
+            }
+          />
+
+          <FilterSelect
+            ariaLabel="Filter by content type"
+            testId="select-filter-type"
+            value={filters.type}
+            options={TYPE_OPTIONS}
+            onChange={(v) =>
+              setFilters((f) => ({ ...f, type: v as TypeFilter }))
+            }
+          />
+
+          {serviceOptions.length > 1 && (
+            <FilterSelect
+              ariaLabel="Filter by service"
+              testId="select-filter-service"
+              value={filters.service}
+              options={[
+                { value: "all", label: "All services" },
+                ...serviceOptions.map((s) => ({ value: s, label: s })),
+              ]}
+              onChange={(v) => setFilters((f) => ({ ...f, service: v }))}
+            />
+          )}
+
+          {platformOptions.length > 1 && (
+            <FilterSelect
+              ariaLabel="Filter by platform"
+              testId="select-filter-platform"
+              value={filters.platform}
+              options={[
+                { value: "all", label: "All platforms" },
+                ...platformOptions.map((p) => ({ value: p, label: p })),
+              ]}
+              onChange={(v) => setFilters((f) => ({ ...f, platform: v }))}
+            />
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span
+            className="text-xs"
+            style={{ color: "var(--muted)" }}
+            data-testid="text-result-count"
+          >
+            {filtered.length}{" "}
+            {filtered.length === 1 ? "generation" : "generations"}
+            {filtersActive ? ` of ${all.length}` : ""}
+          </span>
+          {filtersActive && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onPress={resetFilters}
+              data-testid="button-reset-filters"
             >
-              {selectedGen && (
-                <>
-                  <div
-                    className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b"
-                    style={{ borderColor: "var(--border)" }}
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+              Reset
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Table or empty-filter state */}
+      {filtered.length === 0 ? (
+        <div
+          className="rounded-xl border flex flex-col items-center justify-center p-10 text-center"
+          style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        >
+          <h2 className="text-base font-semibold mb-1">No matches</h2>
+          <p className="text-sm mb-4" style={{ color: "var(--muted)" }}>
+            No generations match your current filters.
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="rounded-lg"
+            onPress={resetFilters}
+            data-testid="button-reset-filters-empty"
+          >
+            Clear filters
+          </Button>
+        </div>
+      ) : (
+        <div
+          className="rounded-xl border overflow-x-auto"
+          style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+        >
+          <Table aria-label="Generation history" className="w-full">
+            <Table.Header>
+              <Table.Column isRowHeader className="w-[120px]">
+                Date
+              </Table.Column>
+              <Table.Column>Type</Table.Column>
+              <Table.Column>Topic</Table.Column>
+              <Table.Column className="hidden md:table-cell">
+                Service
+              </Table.Column>
+              <Table.Column className="hidden md:table-cell">
+                Platform
+              </Table.Column>
+              <Table.Column className="hidden sm:table-cell w-[90px]">
+                Variations
+              </Table.Column>
+              <Table.Column className="w-[56px]">
+                <span className="sr-only">Actions</span>
+              </Table.Column>
+            </Table.Header>
+            <Table.Body>
+              {grouped.flatMap(([bucket, items]) => [
+                <Table.Row key={`bucket-${bucket}`}>
+                  <Table.Cell
+                    colSpan={COLUMN_COUNT}
+                    className="text-[11px] font-semibold uppercase tracking-wider py-2"
+                    style={{
+                      background: "var(--surface-secondary)",
+                      color: "var(--muted)",
+                    }}
                   >
-                    <div className="min-w-0 flex-1">
-                      <Chip size="sm" variant="soft" className="capitalize mb-2">
-                        {selectedGen.mode.replace(/_/g, " ")}
+                    {bucket}
+                  </Table.Cell>
+                </Table.Row>,
+                ...items.map((gen) => (
+                  <Table.Row
+                    key={gen.id}
+                    onAction={() => openDetail(gen)}
+                    className="cursor-pointer"
+                    data-testid={`row-generation-${gen.id}`}
+                  >
+                    <Table.Cell
+                      className="whitespace-nowrap text-xs"
+                      style={{ color: "var(--muted)" }}
+                    >
+                      {format(new Date(gen.createdAt), "MMM d")}
+                      <span className="block">
+                        {format(new Date(gen.createdAt), "h:mm a")}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Chip size="sm" variant="soft" className="whitespace-nowrap">
+                        {getTypeLabel(gen)}
                       </Chip>
-                      <h2 className="text-xl font-semibold leading-snug break-words">
-                        {selectedGen.inputs.topic}
-                      </h2>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 w-8 p-0 shrink-0"
-                      onPress={() => setDialogOpen(false)}
-                      aria-label="Close"
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="px-6 py-5 space-y-6 max-h-[70vh] overflow-y-auto">
-                    <div
-                      className="rounded-lg p-4 text-sm grid grid-cols-2 md:grid-cols-4 gap-4"
-                      style={{ background: "var(--surface-secondary)" }}
-                    >
-                      {Object.entries(selectedGen.inputs).map(([k, v]) => {
-                        if (!v) return null;
-                        return (
-                          <div
-                            key={k}
-                            className={k === "transcript" ? "col-span-full" : ""}
-                          >
-                            <span
-                              className="font-semibold capitalize block mb-1 text-xs uppercase tracking-wide"
-                              style={{ color: "var(--muted)" }}
-                            >
-                              {k}
-                            </span>
-                            <span className="break-words line-clamp-3 text-sm">
-                              {String(v)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                    </Table.Cell>
+                    <Table.Cell className="max-w-[260px]">
+                      <span className="block truncate font-medium">
+                        {gen.inputs.topic}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell className="hidden md:table-cell text-sm capitalize">
+                      {gen.inputs.service || "-"}
+                    </Table.Cell>
+                    <Table.Cell className="hidden md:table-cell text-sm capitalize">
+                      {gen.inputs.platform || "-"}
+                    </Table.Cell>
+                    <Table.Cell className="hidden sm:table-cell text-sm tabular-nums">
+                      {gen.variations}
+                    </Table.Cell>
+                    <Table.Cell>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0"
+                        onPress={() => setConfirmDeleteId(gen.id)}
+                        data-testid={`button-delete-${gen.id}`}
+                        aria-label="Delete generation"
+                      >
+                        <Trash2
+                          className="h-4 w-4"
+                          style={{ color: "var(--danger)" }}
+                        />
+                      </Button>
+                    </Table.Cell>
+                  </Table.Row>
+                )),
+              ])}
+            </Table.Body>
+          </Table>
+        </div>
+      )}
 
-                    <div className="grid lg:grid-cols-3 gap-6 items-start">
-                      {selectedGen.output.hooks?.length ? (
-                        <DetailColumn
-                          title="Hooks"
-                          items={selectedGen.output.hooks}
-                          onCopy={handleCopy}
-                          onSave={(idx, t) => handleSaveEdit("hooks", idx, t)}
-                        />
-                      ) : null}
-                      {selectedGen.output.scripts?.length ? (
-                        <DetailColumn
-                          title="Scripts"
-                          items={selectedGen.output.scripts}
-                          onCopy={handleCopy}
-                          onSave={(idx, t) => handleSaveEdit("scripts", idx, t)}
-                        />
-                      ) : null}
-                      {selectedGen.output.adCopy?.length ? (
-                        <DetailColumn
-                          title="Ad Copy"
-                          items={selectedGen.output.adCopy}
-                          onCopy={handleCopy}
-                          onSave={(idx, t) => handleSaveEdit("adCopy", idx, t)}
-                        />
-                      ) : null}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal>
+      {/* Detail: Modal on desktop, Drawer (bottom sheet) on mobile */}
+      {isDesktop ? (
+        <Modal isOpen={detailOpen} onOpenChange={setDetailOpen}>
+          <Modal.Backdrop />
+          <Modal.Container placement="center" size="lg" scroll="inside">
+            <Modal.Dialog aria-label="Generation details">
+              <div
+                className={overlayThemeClass()}
+                style={{
+                  background: "var(--overlay)",
+                  color: "var(--foreground)",
+                }}
+              >
+                {selectedGen && (
+                  <DetailBody
+                    gen={selectedGen}
+                    onClose={() => setDetailOpen(false)}
+                    onCopy={handleCopy}
+                    onSaveEdit={handleSaveEdit}
+                    onDelete={() => setConfirmDeleteId(selectedGen.id)}
+                  />
+                )}
+              </div>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal>
+      ) : (
+        <Drawer isOpen={detailOpen} onOpenChange={setDetailOpen}>
+          <Drawer.Backdrop />
+          <Drawer.Content
+            placement="bottom"
+            className="max-h-[88vh] rounded-t-2xl p-0"
+          >
+            <Drawer.Dialog className="h-full p-0" aria-label="Generation details">
+              <div
+                className={`${overlayThemeClass()} h-full`}
+                style={{
+                  background: "var(--overlay)",
+                  color: "var(--foreground)",
+                }}
+              >
+                {selectedGen && (
+                  <DetailBody
+                    gen={selectedGen}
+                    onClose={() => setDetailOpen(false)}
+                    onCopy={handleCopy}
+                    onSaveEdit={handleSaveEdit}
+                    onDelete={() => setConfirmDeleteId(selectedGen.id)}
+                  />
+                )}
+              </div>
+            </Drawer.Dialog>
+          </Drawer.Content>
+        </Drawer>
+      )}
 
-      {/* Delete confirm modal */}
-      <Modal isOpen={confirmDeleteId !== null} onOpenChange={(o) => !o && setConfirmDeleteId(null)}>
+      {/* Delete confirm */}
+      <Modal
+        isOpen={confirmDeleteId !== null}
+        onOpenChange={(o) => !o && setConfirmDeleteId(null)}
+      >
         <Modal.Backdrop />
         <Modal.Container placement="center" size="xs">
           <Modal.Dialog aria-label="Delete confirmation">
             <div
-              className="bb-theme p-6 space-y-4"
-              style={{ background: "var(--overlay)", color: "var(--foreground)" }}
+              className={`${overlayThemeClass()} p-6 space-y-4`}
+              style={{
+                background: "var(--overlay)",
+                color: "var(--foreground)",
+              }}
             >
               <div>
-                <h3 className="text-lg font-semibold">Delete this generation?</h3>
+                <h3 className="text-lg font-semibold">
+                  Delete this generation?
+                </h3>
                 <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>
                   This action can't be undone.
                 </p>
               </div>
               <div className="flex justify-end gap-2">
-                <Button variant="ghost" onPress={() => setConfirmDeleteId(null)}>
+                <Button
+                  variant="ghost"
+                  onPress={() => setConfirmDeleteId(null)}
+                >
                   Cancel
                 </Button>
                 <Button
                   variant="primary"
                   className="rounded-lg"
-                  onPress={() => confirmDeleteId !== null && handleDelete(confirmDeleteId)}
+                  onPress={() =>
+                    confirmDeleteId !== null && handleDelete(confirmDeleteId)
+                  }
                   isDisabled={deleteGeneration.isPending}
+                  data-testid="button-confirm-delete"
                 >
-                  {deleteGeneration.isPending && <Spinner className="mr-2 h-3.5 w-3.5" />}
+                  {deleteGeneration.isPending && (
+                    <Spinner className="mr-2 h-3.5 w-3.5" />
+                  )}
                   Delete
                 </Button>
               </div>
@@ -361,6 +696,213 @@ export default function History() {
   );
 }
 
+function PageHeading() {
+  return (
+    <div>
+      <h1
+        className="text-2xl md:text-3xl font-semibold"
+        style={{ color: "var(--foreground)" }}
+      >
+        History
+      </h1>
+      <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>
+        Review and manage your past generations.
+      </p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Filter select                                                       */
+/* ------------------------------------------------------------------ */
+
+function FilterSelect({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  testId,
+}: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  testId?: string;
+}) {
+  return (
+    <Select
+      aria-label={ariaLabel}
+      selectedKey={value}
+      onSelectionChange={(key) => onChange(key == null ? "all" : String(key))}
+      className="w-full sm:w-auto sm:min-w-[150px]"
+    >
+      <Select.Trigger
+        className="h-10 rounded-lg"
+        data-testid={testId}
+      >
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover className={overlayThemeClass()}>
+        <ListBox>
+          {options.map((o) => (
+            <ListBox.Item key={o.value} id={o.value} textValue={o.label}>
+              {o.label}
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Detail view                                                         */
+/* ------------------------------------------------------------------ */
+
+const BRIEF_FIELDS: { key: keyof GenerationInputs; label: string }[] = [
+  { key: "service", label: "Service" },
+  { key: "platform", label: "Platform" },
+  { key: "audience", label: "Audience" },
+  { key: "tone", label: "Tone" },
+  { key: "length", label: "Length" },
+  { key: "cta", label: "Call to action" },
+  { key: "stage", label: "Stage" },
+  { key: "format", label: "Format" },
+  { key: "positioning", label: "Positioning" },
+  { key: "emojis", label: "Emojis" },
+  { key: "transcript", label: "Transcript" },
+];
+
+function briefValue(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "object") return null;
+  return String(value);
+}
+
+function DetailBody({
+  gen,
+  onClose,
+  onCopy,
+  onSaveEdit,
+  onDelete,
+}: {
+  gen: Generation;
+  onClose: () => void;
+  onCopy: (text: string) => void;
+  onSaveEdit: (type: keyof GenerationOutput, idx: number, text: string) => void;
+  onDelete: () => void;
+}) {
+  const briefItems = BRIEF_FIELDS.map((f) => ({
+    label: f.label,
+    value: briefValue(gen.inputs[f.key]),
+    full: f.key === "transcript",
+  })).filter((item) => item.value !== null);
+
+  return (
+    <>
+      <div
+        className="flex items-start justify-between gap-4 px-5 md:px-6 pt-5 md:pt-6 pb-4 border-b"
+        style={{ borderColor: "var(--border)" }}
+      >
+        <div className="min-w-0 flex-1">
+          <Chip size="sm" variant="soft" className="mb-2">
+            {getTypeLabel(gen)}
+          </Chip>
+          <h2 className="text-lg md:text-xl font-semibold leading-snug break-words">
+            {gen.inputs.topic}
+          </h2>
+          <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+            {format(new Date(gen.createdAt), "MMM d, yyyy 'at' h:mm a")}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 w-8 p-0 shrink-0"
+          onPress={onClose}
+          aria-label="Close"
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+
+      <div className="px-5 md:px-6 py-5 space-y-6 max-h-[68vh] overflow-y-auto">
+        {briefItems.length > 0 && (
+          <div
+            className="rounded-lg p-4 text-sm grid grid-cols-2 md:grid-cols-3 gap-4"
+            style={{ background: "var(--surface-secondary)" }}
+          >
+            {briefItems.map((item) => (
+              <div
+                key={item.label}
+                className={item.full ? "col-span-full" : ""}
+              >
+                <span
+                  className="font-semibold block mb-1 text-[11px] uppercase tracking-wide"
+                  style={{ color: "var(--muted)" }}
+                >
+                  {item.label}
+                </span>
+                <span className="break-words text-sm">{item.value}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="space-y-6">
+          {gen.output?.hooks?.length ? (
+            <DetailColumn
+              title="Hooks"
+              items={gen.output.hooks}
+              onCopy={onCopy}
+              onSave={(idx, t) => onSaveEdit("hooks", idx, t)}
+            />
+          ) : null}
+          {gen.output?.scripts?.length ? (
+            <DetailColumn
+              title="Scripts"
+              items={gen.output.scripts}
+              onCopy={onCopy}
+              onSave={(idx, t) => onSaveEdit("scripts", idx, t)}
+            />
+          ) : null}
+          {gen.output?.adCopy?.length ? (
+            <DetailColumn
+              title="Ad Copy"
+              items={gen.output.adCopy}
+              onCopy={onCopy}
+              onSave={(idx, t) => onSaveEdit("adCopy", idx, t)}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      <div
+        className="flex justify-between items-center gap-3 px-5 md:px-6 py-4 border-t"
+        style={{ borderColor: "var(--border)" }}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          onPress={onDelete}
+          data-testid="button-delete-detail"
+        >
+          <Trash2
+            className="h-4 w-4 mr-1.5"
+            style={{ color: "var(--danger)" }}
+          />
+          Delete
+        </Button>
+        <Button variant="secondary" size="sm" onPress={onClose}>
+          Close
+        </Button>
+      </div>
+    </>
+  );
+}
+
 function DetailColumn({
   title,
   items,
@@ -369,8 +911,8 @@ function DetailColumn({
 }: {
   title: string;
   items: string[];
-  onCopy: (t: string) => void;
-  onSave: (idx: number, t: string) => void;
+  onCopy: (text: string) => void;
+  onSave: (idx: number, text: string) => void;
 }) {
   return (
     <div className="space-y-3">
@@ -399,6 +941,10 @@ function DetailVariationCard({
   const [value, setValue] = useState(text);
   const [isEditing, setIsEditing] = useState(false);
 
+  useEffect(() => {
+    setValue(text);
+  }, [text]);
+
   return (
     <div
       className="rounded-lg border p-3 space-y-3"
@@ -407,11 +953,15 @@ function DetailVariationCard({
       {isEditing ? (
         <TextArea
           value={value}
-          onChange={(e) => setValue((e.target as HTMLTextAreaElement).value)}
+          onChange={(e) =>
+            setValue((e.target as HTMLTextAreaElement).value)
+          }
           rows={4}
         />
       ) : (
-        <div className="whitespace-pre-wrap text-sm leading-relaxed">{text}</div>
+        <div className="whitespace-pre-wrap text-sm leading-relaxed">
+          {text}
+        </div>
       )}
       <div className="flex items-center gap-1 justify-end">
         <Button variant="ghost" size="sm" onPress={onCopy}>
@@ -431,7 +981,11 @@ function DetailVariationCard({
             Save
           </Button>
         ) : (
-          <Button variant="ghost" size="sm" onPress={() => setIsEditing(true)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onPress={() => setIsEditing(true)}
+          >
             <Edit2 className="h-3.5 w-3.5 mr-1.5" />
             Edit
           </Button>
