@@ -33,3 +33,12 @@ static Table rows should have uniform cell counts (avoid `colSpan` section-heade
 rows); for date/section grouping render one Table per group with a heading above it.
 Guard against regressions with a jsdom render smoke test (see
 `src/pages/app/history.smoke.test.tsx`) — `expect(() => render(...)).not.toThrow()`.
+
+## Nested interactive controls inside a row that has `onAction`
+When a `Table.Row` uses `onAction` (whole-row click), an in-row control (e.g. a
+delete button) can also trigger the row action. Wrap such controls in a plain
+element with `onPointerDown`/`onClick` `stopPropagation` so the row press never
+starts. **Why:** react-aria starts the row press on the row element's pointerdown,
+which still fires when a child button is clicked. Stopping propagation at a wrapper
+(child of the row, parent of the button) lets the button's own `onPress` run first,
+then halts bubbling before it reaches the row.

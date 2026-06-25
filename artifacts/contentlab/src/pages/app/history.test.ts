@@ -3,10 +3,11 @@ import {
   filterGenerations,
   getOutputTypes,
   getTypeLabel,
-  getDateBucket,
+  sortGenerations,
   matchesDatePreset,
   DEFAULT_FILTERS,
   type HistoryFilters,
+  type SortState,
 } from "./history";
 import type { Generation } from "@workspace/api-client-react";
 
@@ -39,18 +40,54 @@ describe("getOutputTypes / getTypeLabel", () => {
   });
 });
 
-describe("getDateBucket", () => {
-  const now = new Date("2026-06-25T12:00:00");
-  it("buckets today", () => {
-    expect(getDateBucket(new Date("2026-06-25T08:00:00"), now)).toBe("Today");
+describe("sortGenerations", () => {
+  const gens: Generation[] = [
+    makeGen({
+      id: 1,
+      variations: 2,
+      inputs: { topic: "Banana", service: "Cafe", platform: "tiktok" },
+      output: { hooks: ["h"] },
+      createdAt: new Date("2026-06-20T09:00:00"),
+    }),
+    makeGen({
+      id: 2,
+      variations: 5,
+      inputs: { topic: "Apple", service: "Fitness", platform: "youtube" },
+      output: { scripts: ["s"] },
+      createdAt: new Date("2026-06-25T09:00:00"),
+    }),
+    makeGen({
+      id: 3,
+      variations: 3,
+      inputs: { topic: "Cherry", service: "Cafe", platform: "instagram" },
+      output: { adCopy: ["ad"] },
+      createdAt: new Date("2026-06-22T09:00:00"),
+    }),
+  ];
+
+  const ids = (s: SortState) => sortGenerations(gens, s).map((g) => g.id);
+
+  it("sorts by date descending (newest first) by default direction", () => {
+    expect(ids({ key: "date", dir: "desc" })).toEqual([2, 3, 1]);
   });
-  it("buckets yesterday", () => {
-    expect(getDateBucket(new Date("2026-06-24T08:00:00"), now)).toBe(
-      "Yesterday",
-    );
+
+  it("sorts by date ascending", () => {
+    expect(ids({ key: "date", dir: "asc" })).toEqual([1, 3, 2]);
   });
-  it("buckets older", () => {
-    expect(getDateBucket(new Date("2026-01-01T08:00:00"), now)).toBe("Older");
+
+  it("sorts by topic alphabetically", () => {
+    expect(ids({ key: "topic", dir: "asc" })).toEqual([2, 1, 3]);
+    expect(ids({ key: "topic", dir: "desc" })).toEqual([3, 1, 2]);
+  });
+
+  it("sorts by variations numerically", () => {
+    expect(ids({ key: "variations", dir: "asc" })).toEqual([1, 3, 2]);
+  });
+
+  it("does not mutate the input array", () => {
+    const before = gens.map((g) => g.id);
+    sortGenerations(gens, { key: "topic", dir: "asc" });
+    expect(gens.map((g) => g.id)).toEqual(before);
   });
 });
 

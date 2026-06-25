@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import {
-  format,
-  isSameDay,
-  isSameWeek,
-  differenceInCalendarDays,
-} from "date-fns";
+import { format, isSameDay, differenceInCalendarDays } from "date-fns";
 import {
   useListGenerations,
   useDeleteGeneration,
@@ -39,6 +34,11 @@ import {
   ArrowRight,
   X,
   RotateCcw,
+  ArrowUp,
+  ArrowDown,
+  ChevronsUpDown,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -48,7 +48,15 @@ import {
 export type OutputType = "hooks" | "scripts" | "adCopy";
 export type TypeFilter = "all" | OutputType;
 export type DatePreset = "all" | "today" | "yesterday" | "7d" | "30d";
-export type DateBucket = "Today" | "Yesterday" | "This Week" | "Older";
+export type SortKey =
+  | "date"
+  | "type"
+  | "topic"
+  | "service"
+  | "platform"
+  | "variations";
+export type SortDir = "asc" | "desc";
+export type SortState = { key: SortKey; dir: SortDir };
 
 export type HistoryFilters = {
   query: string;
@@ -94,13 +102,40 @@ export function getTypeLabel(gen: Generation): string {
   return types.map((t) => OUTPUT_TYPE_LABEL[t]).join(" + ");
 }
 
-export function getDateBucket(date: Date, now: Date = new Date()): DateBucket {
-  const diff = differenceInCalendarDays(now, date);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  if (isSameWeek(date, now, { weekStartsOn: 1 }) && date.getTime() <= now.getTime())
-    return "This Week";
-  return "Older";
+export const DEFAULT_SORT: SortState = { key: "date", dir: "desc" };
+
+export function sortGenerations(
+  list: Generation[],
+  sort: SortState,
+): Generation[] {
+  const factor = sort.dir === "asc" ? 1 : -1;
+  return [...list].sort((a, b) => {
+    let cmp = 0;
+    switch (sort.key) {
+      case "date":
+        cmp =
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        break;
+      case "variations":
+        cmp = (a.variations ?? 0) - (b.variations ?? 0);
+        break;
+      case "type":
+        cmp = getTypeLabel(a).localeCompare(getTypeLabel(b));
+        break;
+      case "topic":
+        cmp = (a.inputs.topic ?? "").localeCompare(b.inputs.topic ?? "");
+        break;
+      case "service":
+        cmp = (a.inputs.service ?? "").localeCompare(b.inputs.service ?? "");
+        break;
+      case "platform":
+        cmp = (a.inputs.platform ?? "").localeCompare(b.inputs.platform ?? "");
+        break;
+    }
+    if (cmp !== 0) return cmp * factor;
+    // Stable tiebreak: newest first.
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 }
 
 export function matchesDatePreset(
@@ -156,26 +191,8 @@ export function filterGenerations(
   });
 }
 
-const BUCKET_ORDER: DateBucket[] = ["Today", "Yesterday", "This Week", "Older"];
-
-function groupByBucket(
-  list: Generation[],
-  now: Date = new Date(),
-): [DateBucket, Generation[]][] {
-  const buckets: Record<DateBucket, Generation[]> = {
-    Today: [],
-    Yesterday: [],
-    "This Week": [],
-    Older: [],
-  };
-  list.forEach((gen) => {
-    buckets[getDateBucket(new Date(gen.createdAt), now)].push(gen);
-  });
-  return BUCKET_ORDER.filter((b) => buckets[b].length > 0).map((b) => [
-    b,
-    buckets[b],
-  ]);
-}
+const PAGE_SIZE_OPTIONS = [50, 100] as const;
+const DEFAULT_PAGE_SIZE = 50;
 
 const DATE_PRESETS: { value: DatePreset; label: string }[] = [
   { value: "all", label: "Any time" },
@@ -233,6 +250,9 @@ export default function History() {
   const isDesktop = useIsDesktop();
 
   const [filters, setFilters] = useState<HistoryFilters>(DEFAULT_FILTERS);
+  const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [page, setPage] = useState(1);
   const [selectedGen, setSelectedGen] = useState<Generation | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -266,7 +286,31 @@ export default function History() {
     () => filterGenerations(all, filters),
     [all, filters],
   );
-  const grouped = useMemo(() => groupByBucket(filtered), [filtered]);
+  const sorted = useMemo(() => sortGenerations(filtered, sort), [filtered, sort]);
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+
+  // Reset to the first page whenever the result set, ordering, or page size changes.
+  useEffect(() => {
+    setPage(1);
+  }, [filters, sort, pageSize]);
+
+  // Clamp the page if the list shrinks (e.g. after a delete).
+  useEffect(() => {
+    setPage((p) => Math.min(p, totalPages));
+  }, [totalPages]);
+
+  const pageItems = useMemo(
+    () => sorted.slice((page - 1) * pageSize, page * pageSize),
+    [sorted, page, pageSize],
+  );
+
+  const toggleSort = (key: SortKey) =>
+    setSort((s) =>
+      s.key === key
+        ? { key, dir: s.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "date" ? "desc" : "asc" },
+    );
 
   const filtersActive =
     filters.query !== DEFAULT_FILTERS.query ||
@@ -489,16 +533,23 @@ export default function History() {
           </Button>
         </div>
       ) : (
-        <div className="space-y-5">
-          {grouped.map(([bucket, items]) => (
-            <BucketTable
-              key={bucket}
-              bucket={bucket}
-              items={items}
-              onOpen={openDetail}
-              onDelete={(id) => setConfirmDeleteId(id)}
-            />
-          ))}
+        <div className="space-y-4">
+          <HistoryTable
+            items={pageItems}
+            sort={sort}
+            onSort={toggleSort}
+            onOpen={openDetail}
+            onDelete={(id) => setConfirmDeleteId(id)}
+          />
+          <PaginationBar
+            page={page}
+            totalPages={totalPages}
+            pageSize={pageSize}
+            total={sorted.length}
+            onPrev={() => setPage((p) => Math.max(1, p - 1))}
+            onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
+            onPageSize={setPageSize}
+          />
         </div>
       )}
 
@@ -631,43 +682,87 @@ function PageHeading() {
 /* Bucket table                                                        */
 /* ------------------------------------------------------------------ */
 
-function BucketTable({
-  bucket,
+function SortHeader({
+  label,
+  col,
+  sort,
+  onSort,
+}: {
+  label: string;
+  col: SortKey;
+  sort: SortState;
+  onSort: (key: SortKey) => void;
+}) {
+  const active = sort.key === col;
+  const Icon = !active ? ChevronsUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onPress={() => onSort(col)}
+      className="h-auto min-w-0 gap-1 px-0 py-0 font-medium bg-transparent hover:bg-transparent"
+      aria-label={`Sort by ${label}`}
+      data-testid={`sort-${col}`}
+    >
+      {label}
+      <Icon className="h-3.5 w-3.5" style={{ opacity: active ? 1 : 0.4 }} />
+    </Button>
+  );
+}
+
+function HistoryTable({
   items,
+  sort,
+  onSort,
   onOpen,
   onDelete,
 }: {
-  bucket: DateBucket;
   items: Generation[];
+  sort: SortState;
+  onSort: (key: SortKey) => void;
   onOpen: (gen: Generation) => void;
   onDelete: (id: number) => void;
 }) {
   return (
-    <div>
-      <h2
-        className="text-[11px] font-semibold uppercase tracking-wider mb-2 px-1"
-        style={{ color: "var(--muted)" }}
-      >
-        {bucket}
-      </h2>
-      <div
-        className="rounded-xl border overflow-x-auto"
-        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
-      >
-        <Table className="w-full">
-          <Table.Content aria-label={`${bucket} generations`}>
-            <Table.Header>
+    <div
+      className="rounded-xl border overflow-x-auto"
+      style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+    >
+      <Table className="w-full">
+        <Table.Content aria-label="Generation history">
+          <Table.Header>
             <Table.Column isRowHeader className="w-[110px]">
-              Date
+              <SortHeader label="Date" col="date" sort={sort} onSort={onSort} />
             </Table.Column>
-            <Table.Column>Type</Table.Column>
-            <Table.Column>Topic</Table.Column>
-            <Table.Column className="hidden md:table-cell">Service</Table.Column>
+            <Table.Column>
+              <SortHeader label="Type" col="type" sort={sort} onSort={onSort} />
+            </Table.Column>
+            <Table.Column>
+              <SortHeader label="Topic" col="topic" sort={sort} onSort={onSort} />
+            </Table.Column>
             <Table.Column className="hidden md:table-cell">
-              Platform
+              <SortHeader
+                label="Service"
+                col="service"
+                sort={sort}
+                onSort={onSort}
+              />
             </Table.Column>
-            <Table.Column className="hidden sm:table-cell w-[90px]">
-              Variations
+            <Table.Column className="hidden md:table-cell">
+              <SortHeader
+                label="Platform"
+                col="platform"
+                sort={sort}
+                onSort={onSort}
+              />
+            </Table.Column>
+            <Table.Column className="hidden sm:table-cell w-[100px]">
+              <SortHeader
+                label="Variations"
+                col="variations"
+                sort={sort}
+                onSort={onSort}
+              />
             </Table.Column>
             <Table.Column className="w-[56px]">
               <span className="sr-only">Actions</span>
@@ -710,25 +805,127 @@ function BucketTable({
                   {gen.variations}
                 </Table.Cell>
                 <Table.Cell>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 w-8 p-0"
-                    onPress={() => onDelete(gen.id)}
-                    data-testid={`button-delete-${gen.id}`}
-                    aria-label="Delete generation"
+                  {/* Stop row activation so deleting never opens the detail view. */}
+                  <span
+                    className="inline-flex"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <Trash2
-                      className="h-4 w-4"
-                      style={{ color: "var(--danger)" }}
-                    />
-                  </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0"
+                      onPress={() => onDelete(gen.id)}
+                      data-testid={`button-delete-${gen.id}`}
+                      aria-label="Delete generation"
+                    >
+                      <Trash2
+                        className="h-4 w-4"
+                        style={{ color: "var(--danger)" }}
+                      />
+                    </Button>
+                  </span>
                 </Table.Cell>
               </Table.Row>
             ))}
           </Table.Body>
-          </Table.Content>
-        </Table>
+        </Table.Content>
+      </Table>
+    </div>
+  );
+}
+
+function PaginationBar({
+  page,
+  totalPages,
+  pageSize,
+  total,
+  onPrev,
+  onNext,
+  onPageSize,
+}: {
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  total: number;
+  onPrev: () => void;
+  onNext: () => void;
+  onPageSize: (size: number) => void;
+}) {
+  const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, total);
+  return (
+    <div
+      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+      data-testid="pagination-controls"
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-xs" style={{ color: "var(--muted)" }}>
+          Rows per page
+        </span>
+        <Select
+          aria-label="Rows per page"
+          selectedKey={String(pageSize)}
+          onSelectionChange={(key) =>
+            onPageSize(key == null ? DEFAULT_PAGE_SIZE : Number(key))
+          }
+          className="w-auto"
+        >
+          <Select.Trigger
+            className="h-9 rounded-lg min-w-[78px]"
+            data-testid="select-page-size"
+          >
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover className={overlayThemeClass()}>
+            <ListBox>
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <ListBox.Item
+                  key={size}
+                  id={String(size)}
+                  textValue={String(size)}
+                >
+                  {size}
+                </ListBox.Item>
+              ))}
+            </ListBox>
+          </Select.Popover>
+        </Select>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <span
+          className="text-xs tabular-nums"
+          style={{ color: "var(--muted)" }}
+          data-testid="text-page-info"
+        >
+          {start}-{end} of {total} · Page {page} of {totalPages}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-9 w-9 p-0 rounded-lg"
+            onPress={onPrev}
+            isDisabled={page <= 1}
+            aria-label="Previous page"
+            data-testid="button-prev-page"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-9 w-9 p-0 rounded-lg"
+            onPress={onNext}
+            isDisabled={page >= totalPages}
+            aria-label="Next page"
+            data-testid="button-next-page"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
     </div>
   );
