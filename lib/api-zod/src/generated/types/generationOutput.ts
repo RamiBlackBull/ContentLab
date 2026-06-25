@@ -10,4 +10,5 @@ export interface GenerationOutput {
   hooks?: string[];
   scripts?: string[];
   adCopy?: string[];
+  adCopyHeadlines?: (string | null)[];
 }

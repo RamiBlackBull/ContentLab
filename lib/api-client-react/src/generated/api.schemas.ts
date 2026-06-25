@@ -126,6 +126,24 @@ export interface ContentProfileLink {
   url: string;
 }
 
+/**
+ * @nullable
+ */
+export type ContentProfileToneOfVoice =
+  | (typeof ContentProfileToneOfVoice)[keyof typeof ContentProfileToneOfVoice]
+  | null;
+
+export const ContentProfileToneOfVoice = {
+  friendly_conversational: "friendly_conversational",
+  professional_authoritative: "professional_authoritative",
+  bold_punchy: "bold_punchy",
+  playful_witty: "playful_witty",
+  inspirational_motivational: "inspirational_motivational",
+  empathetic_supportive: "empathetic_supportive",
+  luxury_premium: "luxury_premium",
+  educational_informative: "educational_informative",
+} as const;
+
 export interface ContentProfile {
   businessName: string;
   description: string;
@@ -133,7 +151,58 @@ export interface ContentProfile {
   serviceAreas: string;
   audience: string;
   links: ContentProfileLink[];
+  /** @nullable */
+  toneOfVoice?: ContentProfileToneOfVoice;
 }
+
+/**
+ * @nullable
+ */
+export type GenerationInputsFormat =
+  | (typeof GenerationInputsFormat)[keyof typeof GenerationInputsFormat]
+  | null;
+
+export const GenerationInputsFormat = {
+  image: "image",
+  video: "video",
+  carousel: "carousel",
+} as const;
+
+/**
+ * @nullable
+ */
+export type GenerationInputsPositioning =
+  | (typeof GenerationInputsPositioning)[keyof typeof GenerationInputsPositioning]
+  | null;
+
+export const GenerationInputsPositioning = {
+  problem_aware: "problem_aware",
+  pain_agitation: "pain_agitation",
+  aspiration_desire: "aspiration_desire",
+  contrarian_myth_bust: "contrarian_myth_bust",
+  curiosity_intrigue: "curiosity_intrigue",
+  social_proof: "social_proof",
+  offer_urgency: "offer_urgency",
+  story_led: "story_led",
+} as const;
+
+/**
+ * @nullable
+ */
+export type GenerationInputsToneOverride =
+  | (typeof GenerationInputsToneOverride)[keyof typeof GenerationInputsToneOverride]
+  | null;
+
+export const GenerationInputsToneOverride = {
+  friendly_conversational: "friendly_conversational",
+  professional_authoritative: "professional_authoritative",
+  bold_punchy: "bold_punchy",
+  playful_witty: "playful_witty",
+  inspirational_motivational: "inspirational_motivational",
+  empathetic_supportive: "empathetic_supportive",
+  luxury_premium: "luxury_premium",
+  educational_informative: "educational_informative",
+} as const;
 
 export type GenerationInputsExtras = { [key: string]: string };
 
@@ -156,6 +225,16 @@ export interface GenerationInputs {
   cta?: string | null;
   /** @nullable */
   transcript?: string | null;
+  /** @nullable */
+  service?: string | null;
+  /** @nullable */
+  format?: GenerationInputsFormat;
+  /** @nullable */
+  positioning?: GenerationInputsPositioning;
+  /** @nullable */
+  emojis?: boolean | null;
+  /** @nullable */
+  toneOverride?: GenerationInputsToneOverride;
   extras?: GenerationInputsExtras;
   clarifyAnswers?: GenerationInputsClarifyAnswersItem[];
 }
@@ -164,6 +243,7 @@ export interface GenerationOutput {
   hooks?: string[];
   scripts?: string[];
   adCopy?: string[];
+  adCopyHeadlines?: (string | null)[];
 }
 
 export type ClarifyGenerationBodyMode =

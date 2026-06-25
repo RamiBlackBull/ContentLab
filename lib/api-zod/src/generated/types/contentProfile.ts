@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ContentProfileLink } from "./contentProfileLink";
+import type { ContentProfileToneOfVoice } from "./contentProfileToneOfVoice";
 
 export interface ContentProfile {
   businessName: string;
@@ -14,4 +15,6 @@ export interface ContentProfile {
   serviceAreas: string;
   audience: string;
   links: ContentProfileLink[];
+  /** @nullable */
+  toneOfVoice?: ContentProfileToneOfVoice;
 }

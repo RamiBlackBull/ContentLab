@@ -143,6 +143,19 @@ export const GetContentProfileResponse = zod.object({
       url: zod.string(),
     }),
   ),
+  toneOfVoice: zod
+    .union([
+      zod.literal("friendly_conversational"),
+      zod.literal("professional_authoritative"),
+      zod.literal("bold_punchy"),
+      zod.literal("playful_witty"),
+      zod.literal("inspirational_motivational"),
+      zod.literal("empathetic_supportive"),
+      zod.literal("luxury_premium"),
+      zod.literal("educational_informative"),
+      zod.literal(null),
+    ])
+    .nullish(),
 });
 
 /**
@@ -160,6 +173,19 @@ export const UpdateContentProfileBody = zod.object({
       url: zod.string(),
     }),
   ),
+  toneOfVoice: zod
+    .union([
+      zod.literal("friendly_conversational"),
+      zod.literal("professional_authoritative"),
+      zod.literal("bold_punchy"),
+      zod.literal("playful_witty"),
+      zod.literal("inspirational_motivational"),
+      zod.literal("empathetic_supportive"),
+      zod.literal("luxury_premium"),
+      zod.literal("educational_informative"),
+      zod.literal(null),
+    ])
+    .nullish(),
 });
 
 export const UpdateContentProfileResponse = zod.object({
@@ -174,6 +200,19 @@ export const UpdateContentProfileResponse = zod.object({
       url: zod.string(),
     }),
   ),
+  toneOfVoice: zod
+    .union([
+      zod.literal("friendly_conversational"),
+      zod.literal("professional_authoritative"),
+      zod.literal("bold_punchy"),
+      zod.literal("playful_witty"),
+      zod.literal("inspirational_motivational"),
+      zod.literal("empathetic_supportive"),
+      zod.literal("luxury_premium"),
+      zod.literal("educational_informative"),
+      zod.literal(null),
+    ])
+    .nullish(),
 });
 
 /**
@@ -192,6 +231,42 @@ export const ListGenerationsResponseItem = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    service: zod.string().nullish(),
+    format: zod
+      .union([
+        zod.literal("image"),
+        zod.literal("video"),
+        zod.literal("carousel"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    positioning: zod
+      .union([
+        zod.literal("problem_aware"),
+        zod.literal("pain_agitation"),
+        zod.literal("aspiration_desire"),
+        zod.literal("contrarian_myth_bust"),
+        zod.literal("curiosity_intrigue"),
+        zod.literal("social_proof"),
+        zod.literal("offer_urgency"),
+        zod.literal("story_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    emojis: zod.boolean().nullish(),
+    toneOverride: zod
+      .union([
+        zod.literal("friendly_conversational"),
+        zod.literal("professional_authoritative"),
+        zod.literal("bold_punchy"),
+        zod.literal("playful_witty"),
+        zod.literal("inspirational_motivational"),
+        zod.literal("empathetic_supportive"),
+        zod.literal("luxury_premium"),
+        zod.literal("educational_informative"),
+        zod.literal(null),
+      ])
+      .nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
     clarifyAnswers: zod
       .array(
@@ -206,6 +281,7 @@ export const ListGenerationsResponseItem = zod.object({
     hooks: zod.array(zod.string()).optional(),
     scripts: zod.array(zod.string()).optional(),
     adCopy: zod.array(zod.string()).optional(),
+    adCopyHeadlines: zod.array(zod.string().nullable()).optional(),
   }),
   createdAt: zod.coerce.date(),
 });
@@ -231,6 +307,42 @@ export const CreateGenerationBody = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    service: zod.string().nullish(),
+    format: zod
+      .union([
+        zod.literal("image"),
+        zod.literal("video"),
+        zod.literal("carousel"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    positioning: zod
+      .union([
+        zod.literal("problem_aware"),
+        zod.literal("pain_agitation"),
+        zod.literal("aspiration_desire"),
+        zod.literal("contrarian_myth_bust"),
+        zod.literal("curiosity_intrigue"),
+        zod.literal("social_proof"),
+        zod.literal("offer_urgency"),
+        zod.literal("story_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    emojis: zod.boolean().nullish(),
+    toneOverride: zod
+      .union([
+        zod.literal("friendly_conversational"),
+        zod.literal("professional_authoritative"),
+        zod.literal("bold_punchy"),
+        zod.literal("playful_witty"),
+        zod.literal("inspirational_motivational"),
+        zod.literal("empathetic_supportive"),
+        zod.literal("luxury_premium"),
+        zod.literal("educational_informative"),
+        zod.literal(null),
+      ])
+      .nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
     clarifyAnswers: zod
       .array(
@@ -263,6 +375,42 @@ export const GetGenerationResponse = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    service: zod.string().nullish(),
+    format: zod
+      .union([
+        zod.literal("image"),
+        zod.literal("video"),
+        zod.literal("carousel"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    positioning: zod
+      .union([
+        zod.literal("problem_aware"),
+        zod.literal("pain_agitation"),
+        zod.literal("aspiration_desire"),
+        zod.literal("contrarian_myth_bust"),
+        zod.literal("curiosity_intrigue"),
+        zod.literal("social_proof"),
+        zod.literal("offer_urgency"),
+        zod.literal("story_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    emojis: zod.boolean().nullish(),
+    toneOverride: zod
+      .union([
+        zod.literal("friendly_conversational"),
+        zod.literal("professional_authoritative"),
+        zod.literal("bold_punchy"),
+        zod.literal("playful_witty"),
+        zod.literal("inspirational_motivational"),
+        zod.literal("empathetic_supportive"),
+        zod.literal("luxury_premium"),
+        zod.literal("educational_informative"),
+        zod.literal(null),
+      ])
+      .nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
     clarifyAnswers: zod
       .array(
@@ -277,6 +425,7 @@ export const GetGenerationResponse = zod.object({
     hooks: zod.array(zod.string()).optional(),
     scripts: zod.array(zod.string()).optional(),
     adCopy: zod.array(zod.string()).optional(),
+    adCopyHeadlines: zod.array(zod.string().nullable()).optional(),
   }),
   createdAt: zod.coerce.date(),
 });
@@ -300,6 +449,7 @@ export const UpdateGenerationVariationsBody = zod.object({
     hooks: zod.array(zod.string()).optional(),
     scripts: zod.array(zod.string()).optional(),
     adCopy: zod.array(zod.string()).optional(),
+    adCopyHeadlines: zod.array(zod.string().nullable()).optional(),
   }),
 });
 
@@ -316,6 +466,42 @@ export const UpdateGenerationVariationsResponse = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    service: zod.string().nullish(),
+    format: zod
+      .union([
+        zod.literal("image"),
+        zod.literal("video"),
+        zod.literal("carousel"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    positioning: zod
+      .union([
+        zod.literal("problem_aware"),
+        zod.literal("pain_agitation"),
+        zod.literal("aspiration_desire"),
+        zod.literal("contrarian_myth_bust"),
+        zod.literal("curiosity_intrigue"),
+        zod.literal("social_proof"),
+        zod.literal("offer_urgency"),
+        zod.literal("story_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    emojis: zod.boolean().nullish(),
+    toneOverride: zod
+      .union([
+        zod.literal("friendly_conversational"),
+        zod.literal("professional_authoritative"),
+        zod.literal("bold_punchy"),
+        zod.literal("playful_witty"),
+        zod.literal("inspirational_motivational"),
+        zod.literal("empathetic_supportive"),
+        zod.literal("luxury_premium"),
+        zod.literal("educational_informative"),
+        zod.literal(null),
+      ])
+      .nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
     clarifyAnswers: zod
       .array(
@@ -330,6 +516,7 @@ export const UpdateGenerationVariationsResponse = zod.object({
     hooks: zod.array(zod.string()).optional(),
     scripts: zod.array(zod.string()).optional(),
     adCopy: zod.array(zod.string()).optional(),
+    adCopyHeadlines: zod.array(zod.string().nullable()).optional(),
   }),
   createdAt: zod.coerce.date(),
 });
@@ -362,6 +549,42 @@ export const RefineGenerationVariationResponse = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    service: zod.string().nullish(),
+    format: zod
+      .union([
+        zod.literal("image"),
+        zod.literal("video"),
+        zod.literal("carousel"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    positioning: zod
+      .union([
+        zod.literal("problem_aware"),
+        zod.literal("pain_agitation"),
+        zod.literal("aspiration_desire"),
+        zod.literal("contrarian_myth_bust"),
+        zod.literal("curiosity_intrigue"),
+        zod.literal("social_proof"),
+        zod.literal("offer_urgency"),
+        zod.literal("story_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    emojis: zod.boolean().nullish(),
+    toneOverride: zod
+      .union([
+        zod.literal("friendly_conversational"),
+        zod.literal("professional_authoritative"),
+        zod.literal("bold_punchy"),
+        zod.literal("playful_witty"),
+        zod.literal("inspirational_motivational"),
+        zod.literal("empathetic_supportive"),
+        zod.literal("luxury_premium"),
+        zod.literal("educational_informative"),
+        zod.literal(null),
+      ])
+      .nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
     clarifyAnswers: zod
       .array(
@@ -376,6 +599,7 @@ export const RefineGenerationVariationResponse = zod.object({
     hooks: zod.array(zod.string()).optional(),
     scripts: zod.array(zod.string()).optional(),
     adCopy: zod.array(zod.string()).optional(),
+    adCopyHeadlines: zod.array(zod.string().nullable()).optional(),
   }),
   createdAt: zod.coerce.date(),
 });
@@ -399,6 +623,42 @@ export const ClarifyGenerationBody = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    service: zod.string().nullish(),
+    format: zod
+      .union([
+        zod.literal("image"),
+        zod.literal("video"),
+        zod.literal("carousel"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    positioning: zod
+      .union([
+        zod.literal("problem_aware"),
+        zod.literal("pain_agitation"),
+        zod.literal("aspiration_desire"),
+        zod.literal("contrarian_myth_bust"),
+        zod.literal("curiosity_intrigue"),
+        zod.literal("social_proof"),
+        zod.literal("offer_urgency"),
+        zod.literal("story_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    emojis: zod.boolean().nullish(),
+    toneOverride: zod
+      .union([
+        zod.literal("friendly_conversational"),
+        zod.literal("professional_authoritative"),
+        zod.literal("bold_punchy"),
+        zod.literal("playful_witty"),
+        zod.literal("inspirational_motivational"),
+        zod.literal("empathetic_supportive"),
+        zod.literal("luxury_premium"),
+        zod.literal("educational_informative"),
+        zod.literal(null),
+      ])
+      .nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
     clarifyAnswers: zod
       .array(
@@ -718,6 +978,42 @@ export const TestPromptBody = zod.object({
     length: zod.string().nullish(),
     cta: zod.string().nullish(),
     transcript: zod.string().nullish(),
+    service: zod.string().nullish(),
+    format: zod
+      .union([
+        zod.literal("image"),
+        zod.literal("video"),
+        zod.literal("carousel"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    positioning: zod
+      .union([
+        zod.literal("problem_aware"),
+        zod.literal("pain_agitation"),
+        zod.literal("aspiration_desire"),
+        zod.literal("contrarian_myth_bust"),
+        zod.literal("curiosity_intrigue"),
+        zod.literal("social_proof"),
+        zod.literal("offer_urgency"),
+        zod.literal("story_led"),
+        zod.literal(null),
+      ])
+      .nullish(),
+    emojis: zod.boolean().nullish(),
+    toneOverride: zod
+      .union([
+        zod.literal("friendly_conversational"),
+        zod.literal("professional_authoritative"),
+        zod.literal("bold_punchy"),
+        zod.literal("playful_witty"),
+        zod.literal("inspirational_motivational"),
+        zod.literal("empathetic_supportive"),
+        zod.literal("luxury_premium"),
+        zod.literal("educational_informative"),
+        zod.literal(null),
+      ])
+      .nullish(),
     extras: zod.record(zod.string(), zod.string()).optional(),
     clarifyAnswers: zod
       .array(
@@ -736,6 +1032,7 @@ export const TestPromptResponse = zod.object({
     hooks: zod.array(zod.string()).optional(),
     scripts: zod.array(zod.string()).optional(),
     adCopy: zod.array(zod.string()).optional(),
+    adCopyHeadlines: zod.array(zod.string().nullable()).optional(),
   }),
   debug: zod.object({
     components: zod.array(

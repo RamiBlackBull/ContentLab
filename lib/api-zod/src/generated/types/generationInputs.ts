@@ -7,6 +7,9 @@
  */
 import type { GenerationInputsClarifyAnswersItem } from "./generationInputsClarifyAnswersItem";
 import type { GenerationInputsExtras } from "./generationInputsExtras";
+import type { GenerationInputsFormat } from "./generationInputsFormat";
+import type { GenerationInputsPositioning } from "./generationInputsPositioning";
+import type { GenerationInputsToneOverride } from "./generationInputsToneOverride";
 
 export interface GenerationInputs {
   topic: string;
@@ -22,6 +25,16 @@ export interface GenerationInputs {
   cta?: string | null;
   /** @nullable */
   transcript?: string | null;
+  /** @nullable */
+  service?: string | null;
+  /** @nullable */
+  format?: GenerationInputsFormat;
+  /** @nullable */
+  positioning?: GenerationInputsPositioning;
+  /** @nullable */
+  emojis?: boolean | null;
+  /** @nullable */
+  toneOverride?: GenerationInputsToneOverride;
   extras?: GenerationInputsExtras;
   clarifyAnswers?: GenerationInputsClarifyAnswersItem[];
 }

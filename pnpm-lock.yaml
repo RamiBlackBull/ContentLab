@@ -169,6 +169,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/content-options':
+        specifier: workspace:*
+        version: link:../../lib/content-options
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
@@ -381,6 +384,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/content-options':
+        specifier: workspace:*
+        version: link:../../lib/content-options
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -660,6 +666,8 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 3.25.76
+
+  lib/content-options: {}
 
   lib/db:
     dependencies:
