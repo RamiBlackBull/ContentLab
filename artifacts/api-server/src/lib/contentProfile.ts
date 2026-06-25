@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, usersTable, type User } from "@workspace/db";
-import { TONE_OPTIONS, labelFor, type ToneKey } from "@workspace/content-options";
+import { TONE_OPTIONS, DEFAULT_TONE, labelFor, type ToneKey } from "@workspace/content-options";
 
 const KEY = "contentProfile";
 
@@ -122,9 +122,9 @@ export function profileContextText(user: User | null | undefined): string {
   const lines: string[] = [];
   if (p.businessName) lines.push(`- Business name: ${p.businessName}`);
   if (p.description) lines.push(`- About the business: ${p.description}`);
-  if (p.toneOfVoice) {
-    lines.push(`- Brand tone of voice: ${labelFor(TONE_OPTIONS, p.toneOfVoice)}`);
-  }
+  lines.push(
+    `- Brand tone of voice: ${labelFor(TONE_OPTIONS, p.toneOfVoice ?? DEFAULT_TONE)}`,
+  );
   if (p.services.length) {
     lines.push("- Services offered:");
     for (const s of p.services) lines.push(`  - ${s}`);
