@@ -15,7 +15,7 @@ import { requireUser } from "../lib/auth";
 import { computeQuota } from "../lib/quota";
 import { generate, refineOne, clarifyBrief, type GenerationInputs, type GenerationOutput } from "../lib/generate";
 import { getSettings } from "../lib/settings";
-import { profileContextText } from "../lib/contentProfile";
+import { profileContextText, resolveToneLabel } from "../lib/contentProfile";
 
 const router: IRouter = Router();
 
@@ -56,10 +56,12 @@ router.post("/generations/clarify", async (req, res): Promise<void> => {
     return;
   }
   try {
+    const clarifyInputs = parsed.data.inputs as GenerationInputs;
     const questions = await clarifyBrief(
       parsed.data.mode,
-      parsed.data.inputs as GenerationInputs,
+      clarifyInputs,
       profileContextText(req.user!),
+      resolveToneLabel(req.user!, clarifyInputs.toneOverride),
     );
     res.json({ questions });
   } catch (err) {
@@ -95,6 +97,7 @@ router.post("/generations", async (req, res): Promise<void> => {
       parsed.data.inputs,
       variations,
       profileContextText(req.user!),
+      resolveToneLabel(req.user!, (parsed.data.inputs as GenerationInputs).toneOverride),
     );
     output = result.output;
   } catch (err) {
@@ -213,12 +216,14 @@ router.post("/generations/:id/refine", async (req, res): Promise<void> => {
   const originalText = arr[idx] ?? "";
   let refined: string;
   try {
+    const refineInputs = (row.inputs as GenerationInputs) ?? { topic: "" };
     refined = await refineOne(
       component,
-      (row.inputs as GenerationInputs) ?? { topic: "" },
+      refineInputs,
       originalText,
       instruction,
       profileContextText(req.user!),
+      resolveToneLabel(req.user!, refineInputs.toneOverride),
     );
   } catch (err) {
     req.log.error({ err }, "refinement failed");

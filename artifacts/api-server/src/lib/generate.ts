@@ -1,4 +1,5 @@
 import { anthropic } from "@workspace/integrations-anthropic-ai";
+import { POSITIONING_OPTIONS, FORMAT_OPTIONS, TONE_OPTIONS, DEFAULT_TONE, labelFor } from "@workspace/content-options";
 import { getSettings } from "./settings";
 import { getActivePrompt } from "./prompts";
 import { getKbContextForComponent, type KbContextResult } from "./kb";
@@ -10,9 +11,91 @@ export interface GenerationInputs {
   tone?: string | null;
   length?: string | null;
   cta?: string | null;
+  service?: string | null;
+  format?: string | null;
+  positioning?: string | null;
+  toneOverride?: string | null;
+  emojis?: boolean | null;
   transcript?: string | null;
   extras?: Record<string, string> | null;
   clarifyAnswers?: Array<{ question: string; answer: string }> | null;
+}
+
+// Angle instructions for each positioning direction. Every variation must stay
+// honest: never invent an offer, discount, deadline, or guarantee that is not in
+// the brief. Offer / Urgency only leans on a real offer when one is present.
+const POSITIONING_GUIDANCE: Record<string, string> = {
+  problem_aware:
+    "Lead by naming the specific problem the audience already knows they have, then position the solution against it.",
+  pain_agitation:
+    "Agitate the pain and the cost of leaving the problem unsolved before pointing to relief.",
+  aspiration_desire:
+    "Paint the desired outcome or identity the audience wants, and tie it to the solution.",
+  contrarian_myth_bust:
+    "Open by challenging a common belief or busting a widely held myth in the niche.",
+  curiosity_intrigue:
+    "Use an open loop or an intriguing, specific detail that demands resolution to keep watching.",
+  social_proof:
+    "Anchor on proof: concrete results, numbers, testimonials, or popularity. Only use proof points that appear in the brief.",
+  offer_urgency:
+    "Center a concrete offer with a genuine reason to act now. Only do this if a real offer, deal, or deadline is present in the brief. Never invent an offer, discount, or deadline.",
+  story_led:
+    "Frame it as a short, specific story or moment that carries the message.",
+};
+
+const NEVER_INVENT_OFFER =
+  "Never invent an offer, discount, deadline, guarantee, price, or statistic that is not present in the brief.";
+
+// Resolve the tone label to express in the prompt. Prefer an already-resolved
+// label (from the route cascade); otherwise normalize a raw tone key/string to
+// its display label, falling back to the default tone. This guards any call
+// site that does not pre-resolve the cascade.
+function normalizeToneLabel(toneLabel: string, inputs: GenerationInputs): string {
+  if (toneLabel) return toneLabel;
+  const raw = inputs.toneOverride || inputs.tone || "";
+  if (raw) return labelFor(TONE_OPTIONS, raw) ?? raw;
+  return labelFor(TONE_OPTIONS, DEFAULT_TONE)!;
+}
+
+// Ad-copy-only writing-STYLE guidance per format. This shapes structure and
+// rhythm, NOT length.
+const FORMAT_GUIDANCE: Record<string, string> = {
+  image:
+    "This ad runs as a single static image, so the copy must stand alone and be punchy, scannable, and self-contained next to one visual.",
+  video:
+    "This ad runs as a video, so assume motion and a spoken or on-screen hook; the copy can reference what the viewer is seeing.",
+  carousel:
+    "This ad runs as a multi-card carousel, so structure the copy so it unfolds across sequential cards / swipes with a reason to keep swiping.",
+};
+
+// Build the semantic-retrieval query from the brief signals, including the
+// resolved tone label so tone-relevant KB entries surface.
+function retrievalQueryParts(inputs: GenerationInputs, toneLabel: string): string[] {
+  return [
+    inputs.topic,
+    inputs.service,
+    inputs.audience,
+    inputs.platform,
+    toneLabel,
+    inputs.positioning ? (labelFor(POSITIONING_OPTIONS, inputs.positioning) ?? inputs.positioning) : null,
+    inputs.cta,
+  ].filter((s): s is string => typeof s === "string" && s.length > 0);
+}
+
+// Build the taxonomy tags used for tag-based KB sampling (platform / format / niche).
+function retrievalTags(inputs: GenerationInputs): string[] {
+  const tags: string[] = [];
+  if (inputs.platform) tags.push(inputs.platform);
+  if (inputs.format) tags.push(inputs.format);
+  if (inputs.positioning) tags.push(inputs.positioning);
+  if (inputs.length) tags.push(inputs.length);
+  if (inputs.audience) tags.push(inputs.audience);
+  if (inputs.extras) {
+    for (const v of Object.values(inputs.extras)) {
+      if (typeof v === "string" && v) tags.push(v);
+    }
+  }
+  return tags;
 }
 
 export interface ClarifyQuestion {
@@ -110,6 +193,7 @@ function userPromptForComponent(
   kb: string,
   hot: string,
   profile: string,
+  toneLabel: string,
 ): string {
   const lines: string[] = [];
   if (hot) {
@@ -125,9 +209,10 @@ function userPromptForComponent(
   }
   lines.push("## Brief");
   lines.push(`- Topic: ${inputs.topic}`);
+  if (inputs.service) lines.push(`- Service / offer this content is about: ${inputs.service}`);
   if (inputs.audience) lines.push(`- Audience: ${inputs.audience}`);
   if (inputs.platform) lines.push(`- Platform: ${inputs.platform}`);
-  if (inputs.tone) lines.push(`- Tone: ${inputs.tone}`);
+  lines.push(`- Tone of voice to write in: ${toneLabel}`);
   if (inputs.length) lines.push(`- Desired length: ${inputs.length}`);
   if (inputs.cta) lines.push(`- CTA: ${inputs.cta}`);
   if (inputs.extras) {
@@ -135,6 +220,30 @@ function userPromptForComponent(
       if (v) lines.push(`- ${k}: ${v}`);
     }
   }
+
+  const positioningKey = inputs.positioning?.trim();
+  const positioningGuidance = positioningKey ? POSITIONING_GUIDANCE[positioningKey] : undefined;
+  lines.push("");
+  lines.push("## Angle / positioning");
+  if (positioningGuidance) {
+    const label = labelFor(POSITIONING_OPTIONS, positioningKey) ?? positioningKey;
+    lines.push(`- Use the "${label}" angle: ${positioningGuidance}`);
+  } else {
+    lines.push("- No specific angle was chosen. Pick the angle that best fits this brief and audience.");
+  }
+  lines.push(`- ${NEVER_INVENT_OFFER}`);
+
+  if (c === "adcopy") {
+    const formatKey = inputs.format?.trim();
+    const formatGuidance = formatKey ? FORMAT_GUIDANCE[formatKey] : undefined;
+    if (formatGuidance) {
+      const label = labelFor(FORMAT_OPTIONS, formatKey) ?? formatKey;
+      lines.push("");
+      lines.push("## Ad format (affects writing style only, not length)");
+      lines.push(`- ${label}: ${formatGuidance}`);
+    }
+  }
+
   if (inputs.transcript) {
     lines.push("");
     lines.push("## Creator transcript / voice sample");
@@ -215,24 +324,12 @@ export async function refineOne(
   originalText: string,
   instruction: string,
   profileContext = "",
+  toneLabel = "",
 ): Promise<string> {
   const settings = await getSettings();
-  const queryParts = [
-    inputs.topic,
-    inputs.audience,
-    inputs.platform,
-    inputs.tone,
-    inputs.cta,
-  ].filter((s): s is string => typeof s === "string" && s.length > 0);
-  const taxonomyTags: string[] = [];
-  if (inputs.platform) taxonomyTags.push(inputs.platform);
-  if (inputs.length) taxonomyTags.push(inputs.length);
-  if (inputs.audience) taxonomyTags.push(inputs.audience);
-  if (inputs.extras) {
-    for (const v of Object.values(inputs.extras)) {
-      if (typeof v === "string" && v) taxonomyTags.push(v);
-    }
-  }
+  const resolvedTone = normalizeToneLabel(toneLabel, inputs);
+  const queryParts = retrievalQueryParts(inputs, resolvedTone);
+  const taxonomyTags = retrievalTags(inputs);
   const kb = await getKbContextForComponent({
     component,
     query: queryParts.join(" "),
@@ -242,7 +339,7 @@ export async function refineOne(
   });
   const sys = await getActivePrompt(component);
   const hot = hotContext(component, settings);
-  const baseUser = userPromptForComponent(component, inputs, 1, kb.text, hot, profileContext);
+  const baseUser = userPromptForComponent(component, inputs, 1, kb.text, hot, profileContext, resolvedTone);
   const key = component === "hook" ? "hooks" : component === "script" ? "scripts" : "adCopy";
   const refineBlock = [
     "",
@@ -273,17 +370,23 @@ export async function clarifyBrief(
   mode: string,
   inputs: GenerationInputs,
   profileContext = "",
+  toneLabel = "",
 ): Promise<ClarifyQuestion[]> {
   const settings = await getSettings();
   const components = MODE_COMPONENTS[mode] ?? ["hook"];
   const compLabel = components
     .map((c) => (c === "hook" ? "hooks" : c === "script" ? "scripts" : "ad copy"))
     .join(", ");
+  const resolvedTone = normalizeToneLabel(toneLabel, inputs);
   const briefLines: string[] = [];
   briefLines.push(`- Topic: ${inputs.topic}`);
+  if (inputs.service) briefLines.push(`- Service / offer: ${inputs.service}`);
   if (inputs.audience) briefLines.push(`- Audience: ${inputs.audience}`);
   if (inputs.platform) briefLines.push(`- Platform: ${inputs.platform}`);
-  if (inputs.tone) briefLines.push(`- Tone: ${inputs.tone}`);
+  briefLines.push(`- Tone of voice: ${resolvedTone}`);
+  if (inputs.positioning) {
+    briefLines.push(`- Angle / positioning: ${labelFor(POSITIONING_OPTIONS, inputs.positioning) ?? inputs.positioning}`);
+  }
   if (inputs.length) briefLines.push(`- Desired length: ${inputs.length}`);
   if (inputs.cta) briefLines.push(`- CTA: ${inputs.cta}`);
   if (inputs.extras) {
@@ -370,25 +473,13 @@ export async function generate(
   inputs: GenerationInputs,
   variations: number,
   profileContext = "",
+  toneLabel = "",
 ): Promise<GenerationResult> {
   const settings = await getSettings();
   const components = MODE_COMPONENTS[mode] ?? ["hook"];
-  const queryParts = [
-    inputs.topic,
-    inputs.audience,
-    inputs.platform,
-    inputs.tone,
-    inputs.cta,
-  ].filter((s): s is string => typeof s === "string" && s.length > 0);
-  const taxonomyTags: string[] = [];
-  if (inputs.platform) taxonomyTags.push(inputs.platform);
-  if (inputs.length) taxonomyTags.push(inputs.length);
-  if (inputs.audience) taxonomyTags.push(inputs.audience);
-  if (inputs.extras) {
-    for (const v of Object.values(inputs.extras)) {
-      if (typeof v === "string" && v) taxonomyTags.push(v);
-    }
-  }
+  const resolvedTone = normalizeToneLabel(toneLabel, inputs);
+  const queryParts = retrievalQueryParts(inputs, resolvedTone);
+  const taxonomyTags = retrievalTags(inputs);
   const cap = Math.min(Math.max(1, variations), 5);
   const queryString = queryParts.join(" ");
 
@@ -404,7 +495,7 @@ export async function generate(
     });
     const sys = await getActivePrompt(c);
     const hot = hotContext(c, settings);
-    const user = userPromptForComponent(c, inputs, cap, kb.text, hot, profileContext);
+    const user = userPromptForComponent(c, inputs, cap, kb.text, hot, profileContext, resolvedTone);
     const model = modelForComponent(c, settings);
     const temperature = tempForComponent(c, settings);
     const text = await callOnce(sys, user, model, temperature, settings.maxTokens);

@@ -116,6 +116,20 @@ export async function writeContentProfile(
   return readContentProfile(updated!);
 }
 
+// Resolve the tone-of-voice label following the cascade:
+// per-request override, then the brand default from the Content Profile,
+// then Friendly / Conversational.
+export function resolveToneLabel(
+  user: User | null | undefined,
+  toneOverride?: string | null,
+): string {
+  const override = asTone(toneOverride);
+  if (override) return labelFor(TONE_OPTIONS, override)!;
+  const brand = user ? readContentProfile(user).toneOfVoice : null;
+  if (brand) return labelFor(TONE_OPTIONS, brand)!;
+  return labelFor(TONE_OPTIONS, DEFAULT_TONE)!;
+}
+
 export function profileContextText(user: User | null | undefined): string {
   if (!user) return "";
   const p = readContentProfile(user);

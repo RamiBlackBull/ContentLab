@@ -50,6 +50,7 @@ import {
   saveNewPromptVersion,
 } from "../lib/prompts";
 import { generate } from "../lib/generate";
+import { resolveToneLabel } from "../lib/contentProfile";
 import { reindexEntry, reindexAll, parseFileBuffer } from "../lib/kb";
 import { adminAuth } from "../lib/sso";
 
@@ -574,7 +575,13 @@ router.post("/admin/prompts/:mode/test", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const result = await generate(params.data.mode, body.data.inputs, body.data.variations);
+    const result = await generate(
+      params.data.mode,
+      body.data.inputs,
+      body.data.variations,
+      "",
+      resolveToneLabel(null, body.data.inputs.toneOverride),
+    );
     res.json({ output: result.output, debug: result.debug });
   } catch (err) {
     req.log.error({ err }, "test prompt failed");
