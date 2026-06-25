@@ -192,8 +192,6 @@ const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
   { value: "adCopy", label: "Ad Copy" },
 ];
 
-const COLUMN_COUNT = 7;
-
 /* Theme helper: overlays portal outside the .bb-theme scope, so they
    need the class re-applied to pick up the BlackBull tokens. */
 function overlayThemeClass(): string {
@@ -491,99 +489,16 @@ export default function History() {
           </Button>
         </div>
       ) : (
-        <div
-          className="rounded-xl border overflow-x-auto"
-          style={{ borderColor: "var(--border)", background: "var(--surface)" }}
-        >
-          <Table aria-label="Generation history" className="w-full">
-            <Table.Header>
-              <Table.Column isRowHeader className="w-[120px]">
-                Date
-              </Table.Column>
-              <Table.Column>Type</Table.Column>
-              <Table.Column>Topic</Table.Column>
-              <Table.Column className="hidden md:table-cell">
-                Service
-              </Table.Column>
-              <Table.Column className="hidden md:table-cell">
-                Platform
-              </Table.Column>
-              <Table.Column className="hidden sm:table-cell w-[90px]">
-                Variations
-              </Table.Column>
-              <Table.Column className="w-[56px]">
-                <span className="sr-only">Actions</span>
-              </Table.Column>
-            </Table.Header>
-            <Table.Body>
-              {grouped.flatMap(([bucket, items]) => [
-                <Table.Row key={`bucket-${bucket}`}>
-                  <Table.Cell
-                    colSpan={COLUMN_COUNT}
-                    className="text-[11px] font-semibold uppercase tracking-wider py-2"
-                    style={{
-                      background: "var(--surface-secondary)",
-                      color: "var(--muted)",
-                    }}
-                  >
-                    {bucket}
-                  </Table.Cell>
-                </Table.Row>,
-                ...items.map((gen) => (
-                  <Table.Row
-                    key={gen.id}
-                    onAction={() => openDetail(gen)}
-                    className="cursor-pointer"
-                    data-testid={`row-generation-${gen.id}`}
-                  >
-                    <Table.Cell
-                      className="whitespace-nowrap text-xs"
-                      style={{ color: "var(--muted)" }}
-                    >
-                      {format(new Date(gen.createdAt), "MMM d")}
-                      <span className="block">
-                        {format(new Date(gen.createdAt), "h:mm a")}
-                      </span>
-                    </Table.Cell>
-                    <Table.Cell>
-                      <Chip size="sm" variant="soft" className="whitespace-nowrap">
-                        {getTypeLabel(gen)}
-                      </Chip>
-                    </Table.Cell>
-                    <Table.Cell className="max-w-[260px]">
-                      <span className="block truncate font-medium">
-                        {gen.inputs.topic}
-                      </span>
-                    </Table.Cell>
-                    <Table.Cell className="hidden md:table-cell text-sm capitalize">
-                      {gen.inputs.service || "-"}
-                    </Table.Cell>
-                    <Table.Cell className="hidden md:table-cell text-sm capitalize">
-                      {gen.inputs.platform || "-"}
-                    </Table.Cell>
-                    <Table.Cell className="hidden sm:table-cell text-sm tabular-nums">
-                      {gen.variations}
-                    </Table.Cell>
-                    <Table.Cell>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-8 p-0"
-                        onPress={() => setConfirmDeleteId(gen.id)}
-                        data-testid={`button-delete-${gen.id}`}
-                        aria-label="Delete generation"
-                      >
-                        <Trash2
-                          className="h-4 w-4"
-                          style={{ color: "var(--danger)" }}
-                        />
-                      </Button>
-                    </Table.Cell>
-                  </Table.Row>
-                )),
-              ])}
-            </Table.Body>
-          </Table>
+        <div className="space-y-5">
+          {grouped.map(([bucket, items]) => (
+            <BucketTable
+              key={bucket}
+              bucket={bucket}
+              items={items}
+              onOpen={openDetail}
+              onDelete={(id) => setConfirmDeleteId(id)}
+            />
+          ))}
         </div>
       )}
 
@@ -708,6 +623,113 @@ function PageHeading() {
       <p className="text-sm mt-1" style={{ color: "var(--muted)" }}>
         Review and manage your past generations.
       </p>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Bucket table                                                        */
+/* ------------------------------------------------------------------ */
+
+function BucketTable({
+  bucket,
+  items,
+  onOpen,
+  onDelete,
+}: {
+  bucket: DateBucket;
+  items: Generation[];
+  onOpen: (gen: Generation) => void;
+  onDelete: (id: number) => void;
+}) {
+  return (
+    <div>
+      <h2
+        className="text-[11px] font-semibold uppercase tracking-wider mb-2 px-1"
+        style={{ color: "var(--muted)" }}
+      >
+        {bucket}
+      </h2>
+      <div
+        className="rounded-xl border overflow-x-auto"
+        style={{ borderColor: "var(--border)", background: "var(--surface)" }}
+      >
+        <Table className="w-full">
+          <Table.Content aria-label={`${bucket} generations`}>
+            <Table.Header>
+            <Table.Column isRowHeader className="w-[110px]">
+              Date
+            </Table.Column>
+            <Table.Column>Type</Table.Column>
+            <Table.Column>Topic</Table.Column>
+            <Table.Column className="hidden md:table-cell">Service</Table.Column>
+            <Table.Column className="hidden md:table-cell">
+              Platform
+            </Table.Column>
+            <Table.Column className="hidden sm:table-cell w-[90px]">
+              Variations
+            </Table.Column>
+            <Table.Column className="w-[56px]">
+              <span className="sr-only">Actions</span>
+            </Table.Column>
+          </Table.Header>
+          <Table.Body>
+            {items.map((gen) => (
+              <Table.Row
+                key={gen.id}
+                onAction={() => onOpen(gen)}
+                className="cursor-pointer"
+                data-testid={`row-generation-${gen.id}`}
+              >
+                <Table.Cell
+                  className="whitespace-nowrap text-xs"
+                  style={{ color: "var(--muted)" }}
+                >
+                  {format(new Date(gen.createdAt), "MMM d")}
+                  <span className="block">
+                    {format(new Date(gen.createdAt), "h:mm a")}
+                  </span>
+                </Table.Cell>
+                <Table.Cell>
+                  <Chip size="sm" variant="soft" className="whitespace-nowrap">
+                    {getTypeLabel(gen)}
+                  </Chip>
+                </Table.Cell>
+                <Table.Cell className="max-w-[260px]">
+                  <span className="block truncate font-medium">
+                    {gen.inputs.topic}
+                  </span>
+                </Table.Cell>
+                <Table.Cell className="hidden md:table-cell text-sm capitalize">
+                  {gen.inputs.service || "-"}
+                </Table.Cell>
+                <Table.Cell className="hidden md:table-cell text-sm capitalize">
+                  {gen.inputs.platform || "-"}
+                </Table.Cell>
+                <Table.Cell className="hidden sm:table-cell text-sm tabular-nums">
+                  {gen.variations}
+                </Table.Cell>
+                <Table.Cell>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0"
+                    onPress={() => onDelete(gen.id)}
+                    data-testid={`button-delete-${gen.id}`}
+                    aria-label="Delete generation"
+                  >
+                    <Trash2
+                      className="h-4 w-4"
+                      style={{ color: "var(--danger)" }}
+                    />
+                  </Button>
+                </Table.Cell>
+              </Table.Row>
+            ))}
+          </Table.Body>
+          </Table.Content>
+        </Table>
+      </div>
     </div>
   );
 }

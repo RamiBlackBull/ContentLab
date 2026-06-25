@@ -1,1 +1,1 @@
-- [contentlab generate.test mock](contentlab-generate-test-mock.md) — generate.test.tsx mocks @workspace/api-client-react wholesale; any new hook used in generate.tsx must be added to the vi.mock factory or it throws.
+- [HeroUI v3 Table requires Table.Content](heroui-table.md) — `<Table>` is just a div; Column/Row/Cell must live inside `<Table.Content>` or react-aria throws "cannot be rendered outside a collection".
