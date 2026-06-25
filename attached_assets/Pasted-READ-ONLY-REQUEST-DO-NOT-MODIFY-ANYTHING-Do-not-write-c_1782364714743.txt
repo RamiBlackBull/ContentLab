@@ -1,0 +1,43 @@
+READ-ONLY REQUEST. DO NOT MODIFY ANYTHING.
+
+Do not write, change, refactor, or delete any code. Do not build, install, or run anything. Do not "improve" or "fix" anything. This is purely a request for you to explain how the current project actually works, based on the real code as it exists right now. If something is not implemented yet, say "not implemented" rather than describing how it could work. If you are unsure, say so. Where useful, quote the actual file names, config, or code snippets that prove the answer. Answer every numbered question in order.
+
+=== A. END TO END FLOW (most important) ===
+1. Walk me through exactly what happens when a user generates content in one tool (for example the ad copy tool), step by step, from the moment they hit generate to the moment output appears on screen. Name the files and functions involved.
+2. In that flow, what text is sent to the language model, and in what order? Show how the final prompt is assembled (system prompt, any always-on context, knowledge base content, and the user's inputs).
+
+=== B. KNOWLEDGE BASE: STORAGE AND RETRIEVAL ===
+3. How is the knowledge base stored? (Plain files, a database, a vector store, embeddings, something else.) Name the technology.
+4. When a generation runs, is the ENTIRE knowledge base loaded into the model's context every time, OR is only part of it retrieved? If retrieved, explain how (semantic similarity, keyword search, embeddings, chunking).
+5. If retrieval is used: what is the chunk size, how many chunks are retrieved per request (top-k), and what embedding model is used?
+6. Does retrieval support metadata or tag filtering (for example, filtering hooks by "funnel stage" or "angle"), or is it purely similarity based, or is the whole document just loaded? This determines how I should structure the knowledge base files.
+7. What file formats can the knowledge base accept (markdown, txt, JSON, docx, PDF)? Is the internal structure (headers, sections) parsed and used, or is everything treated as one block of plain text?
+8. Is there a size or token limit on a single knowledge base file, or on the total knowledge base loaded per request?
+9. How does each tool know WHICH knowledge base files belong to it? (For example, how does the hooks tool know which files are the "hook bank"?) Is it by folder, file naming, tags, a database link, or manual assignment?
+10. Can one tool load multiple knowledge base files at once? If so, how are they combined?
+
+=== C. PROMPTS AND CONTEXT ASSEMBLY ===
+11. There is a "prompts" section and a "hot context" that is always prepended to every generation. Explain how each is stored and where each one is inserted in the final assembled prompt. Show the exact ordering.
+12. Do the prompts support template variables or placeholders (for example {{platform}} or {{angle}}) that the backend fills in, or must the prompt be pure instructions with the user inputs appended separately? If inputs are appended, show the exact format they are appended in (plain text, key-value, JSON).
+13. Is there a separate system prompt, developer prompt, and user prompt, or is it all concatenated into one? 
+
+=== D. OUTPUT HANDLING ===
+14. How is the model's output handled after it comes back? Is it parsed (for example, expecting JSON like { "adCopy": [...] }) and mapped into UI fields or cards, OR is the raw text just displayed as-is in a chat or text box?
+15. If output is parsed: what exact structure or schema does the frontend expect for each tool? What happens if the model returns something that does not match (error, retry, fallback)?
+16. Is there any post-processing of the output before it reaches the user (stripping characters, enforcing character limits, validating, formatting)?
+
+=== E. PER TOOL CONFIGURATION AND INPUTS ===
+17. List every tool or "component" that currently exists in the project (ad copy, hooks, scripts, and any others).
+18. For each tool, list every user input field it collects (dropdowns, multi-selects, text fields, toggles), the exact field names, and for dropdowns the exact options available.
+19. For each tool, is the interaction single-shot (one input, one output) or conversational/multi-turn (the model can ask a follow-up question and the user replies)? This matters because some of my prompts rely on the model being able to ask one clarifying question.
+20. Is there a company profile or saved settings (for example a saved tone of voice) that gets injected into generations? If so, where is it stored and how does it reach the prompt?
+
+=== F. MODEL AND LIMITS ===
+21. Which language model and version does each tool use? 
+22. What are the configured max output tokens, temperature, and any other generation settings?
+23. What is the model's context window, and is there a practical token budget I should design the knowledge base and prompts around?
+
+=== G. WHAT IS NOT BUILT YET ===
+24. Of everything above, what is currently NOT implemented or only partially implemented? Be specific about what works today versus what is planned.
+
+Answer all 24 points based on the actual current build. Do not change anything.
