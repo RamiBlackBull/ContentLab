@@ -84,15 +84,38 @@ function enforceCap(text: string, cap: number | null): string {
   return cut.trimEnd();
 }
 
-// Collapse copy into a single plain-text line: drop section labels, bullets,
-// markdown markers, and line breaks so platforms like TikTok get one caption with
-// no sectioned breakdown, no matter how the model formatted its answer.
+// Section labels a model commonly attaches to a structured breakdown. We strip
+// these so a "no sectioned breakdown" platform (TikTok) gets clean caption text.
+const SECTION_LABELS =
+  "hook|body|caption|cta|call[\\s-]?to[\\s-]?action|text|copy|script|headline|hashtags?|opening|open|close|closing|visual|on[\\s-]?screen[\\s-]?text|voice[\\s-]?over|vo";
+// Leading label on a line: allows a colon, bracket, or a space-padded dash.
+const SECTION_LABEL_RE = new RegExp(`^(?:${SECTION_LABELS})(?:\\s*[:)\\]]|\\s+[-\\u2013]\\s+)\\s*`, "i");
+// Inline label anywhere in the joined line: matches a boundary, an optional
+// numbered token (e.g. "2) "), the label, and a colon/bracket OR space-padded dash
+// separator. This flattens single-line "Hook: ... Body - ... 2) CTA: ..." formats
+// while leaving compound words ("body-positive") and mid-sentence numbers intact.
+const INLINE_SECTION_LABEL_RE = new RegExp(
+  `(^|[\\s.!?,;])(?:\\d+[.)]\\s+)?(?:${SECTION_LABELS})(?:\\s*[:)\\]]|\\s+[-\\u2013]\\s+)\\s*`,
+  "gi",
+);
+
+// Collapse copy into a single plain-text line: drop section labels (leading and
+// inline), bullets, numbered prefixes, markdown markers, and line breaks so
+// platforms like TikTok get one caption with no sectioned breakdown, no matter how
+// the model formatted its answer.
 function collapseToSingleLine(text: string): string {
   const parts = text
     .split(/\r?\n+/)
-    .map((l) => l.replace(/^[\s>#*\u2022\-]+/, "").trim())
+    .map((l) =>
+      l
+        .replace(/^[\s>#*\u2022\-]+/, "")
+        .replace(/^\d+[.)]\s+/, "")
+        .replace(SECTION_LABEL_RE, "")
+        .trim(),
+    )
     .filter((l) => l.length > 0);
-  return parts.join(" ").replace(/[ \t]{2,}/g, " ").trim();
+  const joined = parts.join(" ").replace(INLINE_SECTION_LABEL_RE, "$1");
+  return joined.replace(/[ \t]{2,}/g, " ").trim();
 }
 
 // Sanitize an ad-copy body: strip em dashes, honor the emoji toggle, optionally
