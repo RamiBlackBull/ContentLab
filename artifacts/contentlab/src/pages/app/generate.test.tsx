@@ -12,6 +12,7 @@ const h = vi.hoisted(() => {
   return {
     me: undefined as unknown,
     schemas: undefined as unknown,
+    contentProfile: undefined as unknown,
     createFn: undefined as undefined | ((vars: unknown) => Promise<unknown>),
     clarifyFn: undefined as undefined | ((vars: unknown) => Promise<unknown>),
     refineFn: undefined as undefined | ((vars: unknown) => Promise<unknown>),
@@ -47,6 +48,7 @@ vi.mock("@workspace/api-client-react", async () => {
     getListGenerationsQueryKey: () => ["generations"],
     getGetGenerationQueryKey: (id: number) => ["generation", id],
     useGetMe: () => ({ data: h.me }),
+    useGetContentProfile: () => ({ data: h.contentProfile }),
     useGetPublicFormSchemas: () => ({ data: h.schemas }),
     useCreateGeneration: () =>
       rq.useMutation({ mutationFn: (vars: unknown) => h.createFn!(vars) }),
@@ -100,6 +102,7 @@ beforeEach(() => {
   toastSpy.mockReset();
   h.me = { quota: { canGenerate: true, blockReason: null, upgradeUrl: "https://example.com" } };
   h.schemas = { generation: [] };
+  h.contentProfile = { services: [] };
   h.createFn = vi.fn(async () => ({ id: 1, output: makeOutput() }));
   h.clarifyFn = vi.fn(async () => ({ questions: [] }));
   h.refineFn = vi.fn(async () => ({ id: 1, output: makeOutput() }));
@@ -109,6 +112,7 @@ beforeEach(() => {
 /** Fill the required topic field so the form passes zod validation. */
 async function fillTopic(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByTestId("input-topic"), "Saving money on taxes");
+  await user.selectOptions(screen.getByTestId("select-platform"), "tiktok");
 }
 
 describe("Create page – results-pane render precedence", () => {
@@ -203,6 +207,7 @@ describe("Create page – Ad Copy source validation", () => {
       await screen.findByTestId("textarea-transcript"),
       "Here is a transcript to write ad copy from.",
     );
+    await user.selectOptions(screen.getByTestId("select-format"), "video");
     await user.click(screen.getByTestId("button-generate"));
 
     await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(1));
@@ -218,6 +223,7 @@ describe("Create page – Start over", () => {
     renderGenerate();
     const topic = screen.getByTestId("input-topic") as HTMLTextAreaElement;
     await user.type(topic, "Saving money on taxes");
+    await user.selectOptions(screen.getByTestId("select-platform"), "tiktok");
     await user.click(screen.getByTestId("button-generate"));
     expect(await screen.findByText("Your results")).toBeInTheDocument();
 
@@ -281,5 +287,34 @@ describe("Create page – existing flows (regression)", () => {
 
     expect(await screen.findByText("Your results")).toBeInTheDocument();
     await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("Create page – new inputs payload", () => {
+  it("sends the platform key and combines selected service with typed free text", async () => {
+    h.contentProfile = { services: ["Window Cleaning", "Gutter Repair"] };
+    const user = userEvent.setup();
+    renderGenerate();
+    await fillTopic(user);
+    await user.selectOptions(screen.getByTestId("select-service"), "Window Cleaning");
+    await user.type(screen.getByTestId("input-service-text"), "spring promo");
+    await user.click(screen.getByTestId("button-generate"));
+
+    await waitFor(() => expect(h.createFn).toHaveBeenCalledTimes(1));
+    const arg = (h.createFn as ReturnType<typeof vi.fn>).mock.calls[0][0] as {
+      data: { inputs: { platform?: string; service?: string } };
+    };
+    expect(arg.data.inputs.platform).toBe("tiktok");
+    expect(arg.data.inputs.service).toBe("Window Cleaning; spring promo");
+  });
+
+  it("blocks generation until a platform is chosen", async () => {
+    const user = userEvent.setup();
+    renderGenerate();
+    await user.type(screen.getByTestId("input-topic"), "Saving money on taxes");
+    await user.click(screen.getByTestId("button-generate"));
+
+    expect(await screen.findByText(/Choose a platform to continue/i)).toBeInTheDocument();
+    expect(h.createFn).not.toHaveBeenCalled();
   });
 });

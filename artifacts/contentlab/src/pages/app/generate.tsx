@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
   useGetMe,
+  useGetContentProfile,
   useCreateGeneration,
   useUpdateGenerationVariations,
   useRefineGenerationVariation,
@@ -17,10 +18,19 @@ import {
   CreateGenerationBodyMode,
   ClarifyQuestion,
   GenerationInputs,
+  GenerationInputsFormat,
+  GenerationInputsPositioning,
+  GenerationInputsToneOverride,
   GenerationOutput,
   QuotaError,
   FormField as FormFieldSchema,
 } from "@workspace/api-client-react";
+import {
+  PLATFORM_OPTIONS,
+  FORMAT_OPTIONS,
+  POSITIONING_OPTIONS,
+  TONE_OPTIONS,
+} from "@workspace/content-options";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -52,7 +62,6 @@ const formSchema = z.object({
   topic: z.string().min(3, "Topic must be at least 3 characters"),
   audience: z.string().optional(),
   platform: z.string().optional(),
-  tone: z.string().optional(),
   length: z.string().optional(),
   cta: z.string().optional(),
   transcript: z.string().optional(),
@@ -68,7 +77,6 @@ const MODES = [
   { id: CreateGenerationBodyMode.adcopy, label: "Ad Copy", icon: Megaphone },
 ];
 
-const PLATFORMS = ["TikTok", "Instagram Reels", "YouTube Shorts", "LinkedIn", "Twitter", "Other"];
 const LENGTHS = ["Short", "Medium", "Long"];
 
 export default function Generate() {
@@ -81,7 +89,12 @@ export default function Generate() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  const genFields = (schemas?.generation ?? []).slice().sort((a, b) => a.order - b.order);
+  const { data: contentProfile } = useGetContentProfile();
+  const profileServices = (contentProfile?.services ?? []).filter((s) => s.trim() !== "");
+  const genFields = (schemas?.generation ?? [])
+    .filter((f) => f.id !== "industry")
+    .slice()
+    .sort((a, b) => a.order - b.order);
   const [extras, setExtras] = useState<Record<string, string>>({});
   const setExtra = (id: string, val: string) =>
     setExtras((prev) => ({ ...prev, [id]: val }));
@@ -109,13 +122,22 @@ export default function Generate() {
   const [clarifyOtherToggles, setClarifyOtherToggles] = useState<Record<string, boolean>>({});
   const pendingBriefRef = useRef<{ mode: CreateGenerationBodyMode; inputs: GenerationInputs } | null>(null);
 
+  // Create-tab inputs (platform required; the rest optional)
+  const [platformError, setPlatformError] = useState(false);
+  const [serviceSelect, setServiceSelect] = useState("");
+  const [serviceText, setServiceText] = useState("");
+  const [positioning, setPositioning] = useState("");
+  const [toneOverride, setToneOverride] = useState("");
+  const [adFormat, setAdFormat] = useState("");
+  const [formatError, setFormatError] = useState(false);
+  const [emojis, setEmojis] = useState(false);
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       topic: "",
       audience: "",
-      platform: "TikTok",
-      tone: "",
+      platform: "",
       length: "Short",
       cta: "",
       transcript: "",
@@ -167,6 +189,12 @@ export default function Generate() {
   };
 
   const onSubmit = (values: FormValues) => {
+    const platformValue = (values.platform ?? "").trim();
+    if (!platformValue) {
+      setPlatformError(true);
+      toast({ variant: "destructive", title: "Pick a platform to continue" });
+      return;
+    }
     if (mode === CreateGenerationBodyMode.adcopy && !(values.transcript ?? "").trim()) {
       setAdvancedOpen(true);
       setTranscriptError(true);
@@ -174,6 +202,11 @@ export default function Generate() {
         transcriptRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
         transcriptRef.current?.focus();
       }, 80);
+      return;
+    }
+    if (mode === CreateGenerationBodyMode.adcopy && !adFormat) {
+      setFormatError(true);
+      toast({ variant: "destructive", title: "Pick an ad format to continue" });
       return;
     }
     for (const f of genFields) {
@@ -184,8 +217,15 @@ export default function Generate() {
     }
     const inputs: GenerationInputs = { topic: values.topic };
     if (values.audience) inputs.audience = values.audience;
-    if (values.platform) inputs.platform = values.platform;
-    if (values.tone) inputs.tone = values.tone;
+    inputs.platform = platformValue;
+    const serviceParts = [serviceSelect.trim(), serviceText.trim()].filter(Boolean);
+    if (serviceParts.length) inputs.service = serviceParts.join("; ");
+    if (positioning) inputs.positioning = positioning as GenerationInputsPositioning;
+    if (toneOverride) inputs.toneOverride = toneOverride as GenerationInputsToneOverride;
+    if (mode === CreateGenerationBodyMode.adcopy) {
+      inputs.format = adFormat as GenerationInputsFormat;
+      inputs.emojis = emojis;
+    }
     if (values.length) inputs.length = values.length;
     if (values.cta) inputs.cta = values.cta;
     if (values.transcript) inputs.transcript = values.transcript;
@@ -269,8 +309,7 @@ export default function Generate() {
     form.reset({
       topic: "",
       audience: "",
-      platform: "TikTok",
-      tone: "",
+      platform: "",
       length: "Short",
       cta: "",
       transcript: "",
@@ -284,6 +323,14 @@ export default function Generate() {
     setVariationIdx({});
     setTranscriptError(false);
     setAdvancedOpen(false);
+    setPlatformError(false);
+    setServiceSelect("");
+    setServiceText("");
+    setPositioning("");
+    setToneOverride("");
+    setAdFormat("");
+    setFormatError(false);
+    setEmojis(false);
     cancelClarify();
   };
 
@@ -477,7 +524,7 @@ export default function Generate() {
   const allClarifyAnswered = (clarifyQuestions ?? []).every(
     (q) => (clarifyAnswers[q.id] ?? "").trim().length > 0,
   );
-  const platform = watch("platform") || "TikTok";
+  const platform = watch("platform") ?? "";
   const length = watch("length") || "Short";
   const modeMismatch =
     !!generatedOutput && resultsMode !== null && resultsMode !== mode;
@@ -577,13 +624,23 @@ export default function Generate() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <FieldLabel>Platform</FieldLabel>
-                  <PillSelect
+                  <FieldLabel required>Platform</FieldLabel>
+                  <KeyedSelect
                     value={platform}
-                    options={PLATFORMS}
-                    onChange={(v) => setValue("platform", v)}
+                    options={PLATFORM_OPTIONS}
+                    placeholder="Select a platform"
+                    error={platformError}
+                    onChange={(v) => {
+                      setValue("platform", v);
+                      if (v) setPlatformError(false);
+                    }}
                     testId="select-platform"
                   />
+                  {platformError && (
+                    <p className="text-xs mt-1.5" style={{ color: "var(--danger)" }}>
+                      Choose a platform to continue.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <FieldLabel>Length</FieldLabel>
@@ -595,6 +652,95 @@ export default function Generate() {
                   />
                 </div>
               </div>
+
+              <div>
+                <FieldLabel>Service</FieldLabel>
+                <KeyedSelect
+                  value={serviceSelect}
+                  options={profileServices.map((s) => ({ value: s, label: s }))}
+                  placeholder="Free text"
+                  onChange={setServiceSelect}
+                  testId="select-service"
+                />
+                <input
+                  type="text"
+                  placeholder="Or type a service / offer"
+                  data-testid="input-service-text"
+                  className="mt-2 w-full rounded-md border px-3 py-2 text-sm focus:outline-none"
+                  style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }}
+                  value={serviceText}
+                  onChange={(e) => setServiceText(e.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <FieldLabel>Positioning</FieldLabel>
+                  <KeyedSelect
+                    value={positioning}
+                    options={POSITIONING_OPTIONS}
+                    placeholder="Let the AI decide"
+                    onChange={setPositioning}
+                    testId="select-positioning"
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Tone</FieldLabel>
+                  <KeyedSelect
+                    value={toneOverride}
+                    options={TONE_OPTIONS}
+                    placeholder="Use brand default"
+                    onChange={setToneOverride}
+                    testId="select-tone"
+                  />
+                </div>
+              </div>
+
+              {mode === CreateGenerationBodyMode.adcopy && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <FieldLabel required>Format</FieldLabel>
+                    <KeyedSelect
+                      value={adFormat}
+                      options={FORMAT_OPTIONS}
+                      placeholder="Select a format"
+                      error={formatError}
+                      onChange={(v) => {
+                        setAdFormat(v);
+                        if (v) setFormatError(false);
+                      }}
+                      testId="select-format"
+                    />
+                    {formatError && (
+                      <p className="text-xs mt-1.5" style={{ color: "var(--danger)" }}>
+                        Choose an ad format to continue.
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <FieldLabel>Emojis</FieldLabel>
+                    <div className="flex h-[42px] items-center justify-between rounded-md border px-3" style={{ borderColor: "var(--border)", background: "var(--field-background)" }}>
+                      <span className="text-sm" style={{ color: "var(--foreground)" }}>
+                        {emojis ? "Yes" : "No"}
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={emojis}
+                        onClick={() => setEmojis((v) => !v)}
+                        data-testid="toggle-emojis"
+                        className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition"
+                        style={{ background: emojis ? "var(--foreground)" : "var(--border)" }}
+                      >
+                        <span
+                          className="inline-block h-5 w-5 transform rounded-full transition"
+                          style={{ background: "var(--background)", transform: emojis ? "translateX(22px)" : "translateX(2px)" }}
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <FieldLabel>Variations</FieldLabel>
@@ -640,10 +786,6 @@ export default function Generate() {
                     <div>
                       <FieldLabel small>Target audience</FieldLabel>
                       <input type="text" placeholder="e.g. Small business owners" data-testid="input-audience" className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("audience")} />
-                    </div>
-                    <div>
-                      <FieldLabel small>Tone</FieldLabel>
-                      <input type="text" placeholder="e.g. Confident, witty" data-testid="input-tone" className="w-full rounded-md border px-3 py-2 text-sm focus:outline-none" style={{ background: "var(--field-background)", color: "var(--foreground)", borderColor: "var(--border)" }} {...register("tone")} />
                     </div>
                     <div>
                       <FieldLabel small>Call to action</FieldLabel>
@@ -1005,6 +1147,50 @@ function FieldLabel({
       {children}
       {required && <span style={{ color: "var(--danger)" }}> *</span>}
     </label>
+  );
+}
+
+function KeyedSelect({
+  value,
+  options,
+  onChange,
+  placeholder,
+  error,
+  testId,
+}: {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+  placeholder?: string;
+  error?: boolean;
+  testId?: string;
+}) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        data-testid={testId}
+        className="w-full appearance-none rounded-md border px-3 py-2 pr-8 text-sm font-medium focus:outline-none"
+        style={{
+          background: "var(--field-background)",
+          color: "var(--field-foreground)",
+          borderColor: error ? "var(--danger)" : "var(--border)",
+          boxShadow: error ? "0 0 0 2px var(--danger)" : undefined,
+        }}
+      >
+        {placeholder !== undefined && <option value="">{placeholder}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2"
+        style={{ color: "var(--muted)" }}
+      />
+    </div>
   );
 }
 

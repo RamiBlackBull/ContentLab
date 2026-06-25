@@ -101,21 +101,7 @@ export const DEFAULT_FORM_SCHEMAS: FormSchemasValue = {
     { id: "monthlyContent", label: "How many posts/videos per month?", type: "text", placeholder: "e.g. 12", required: false, order: 2 },
   ],
   generation: [
-    {
-      id: "industry",
-      label: "Industry / niche",
-      type: "select",
-      required: false,
-      order: 1,
-      options: [
-        { label: "DTC / e-commerce", value: "dtc" },
-        { label: "SaaS / B2B", value: "saas" },
-        { label: "Creator / personal brand", value: "creator" },
-        { label: "Coaching / services", value: "coaching" },
-        { label: "Other", value: "other" },
-      ],
-    },
-    { id: "goal", label: "Primary goal of this piece", type: "textarea", placeholder: "e.g. drive sign-ups for our new beta program", required: false, order: 2 },
+    { id: "goal", label: "Primary goal of this piece", type: "textarea", placeholder: "e.g. drive sign-ups for our new beta program", required: false, order: 1 },
   ],
 };
 
