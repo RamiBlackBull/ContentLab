@@ -553,53 +553,25 @@ export default function History() {
       )}
 
       {/* Detail: Modal on desktop, Drawer (bottom sheet) on mobile.
-          Rendered only while open so the overlay fully unmounts on close.
-          This avoids HeroUI's exit-animation backdrop lingering (and, with
-          "reduce motion" enabled, getting permanently stuck) and blocking
-          pointer events on the page after the detail is dismissed. */}
-      {detailOpen &&
-        selectedGen &&
-        (isDesktop ? (
-          <Modal isOpen={detailOpen} onOpenChange={setDetailOpen}>
-            <Modal.Backdrop />
-            <Modal.Container placement="center" size="lg" scroll="inside">
-              <Modal.Dialog aria-label="Generation details">
-                <div
-                  className={overlayThemeClass()}
-                  style={{
-                    background: "var(--overlay)",
-                    color: "var(--foreground)",
-                  }}
-                >
-                  <DetailBody
-                    gen={selectedGen}
-                    onClose={() => setDetailOpen(false)}
-                    onCopy={handleCopy}
-                    onSaveEdit={handleSaveEdit}
-                    onDelete={() => setConfirmDeleteId(selectedGen.id)}
-                  />
-                </div>
-              </Modal.Dialog>
-            </Modal.Container>
-          </Modal>
-        ) : (
-          <Drawer isOpen={detailOpen} onOpenChange={setDetailOpen}>
-            <Drawer.Backdrop />
-            <Drawer.Content
-              placement="bottom"
-              className="max-h-[88vh] rounded-t-2xl p-0"
-            >
-              <Drawer.Dialog
-                className="h-full p-0"
-                aria-label="Generation details"
+          Kept always mounted and toggled via `isOpen` (the react-aria
+          pattern). Conditionally mounting the overlay open in the same
+          tick as the row click made the triggering click leak to the
+          overlay's outside-press handler, instantly dismissing it ("the
+          detail flashes open then closes"). The lingering close-animation
+          backdrop is handled by a global CSS rule in index.css. */}
+      {isDesktop ? (
+        <Modal isOpen={detailOpen} onOpenChange={setDetailOpen}>
+          <Modal.Backdrop />
+          <Modal.Container placement="center" size="lg" scroll="inside">
+            <Modal.Dialog aria-label="Generation details">
+              <div
+                className={overlayThemeClass()}
+                style={{
+                  background: "var(--overlay)",
+                  color: "var(--foreground)",
+                }}
               >
-                <div
-                  className={`${overlayThemeClass()} h-full`}
-                  style={{
-                    background: "var(--overlay)",
-                    color: "var(--foreground)",
-                  }}
-                >
+                {selectedGen && (
                   <DetailBody
                     gen={selectedGen}
                     onClose={() => setDetailOpen(false)}
@@ -607,14 +579,42 @@ export default function History() {
                     onSaveEdit={handleSaveEdit}
                     onDelete={() => setConfirmDeleteId(selectedGen.id)}
                   />
-                </div>
-              </Drawer.Dialog>
-            </Drawer.Content>
-          </Drawer>
-        ))}
+                )}
+              </div>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal>
+      ) : (
+        <Drawer isOpen={detailOpen} onOpenChange={setDetailOpen}>
+          <Drawer.Backdrop />
+          <Drawer.Content
+            placement="bottom"
+            className="max-h-[88vh] rounded-t-2xl p-0"
+          >
+            <Drawer.Dialog className="h-full p-0" aria-label="Generation details">
+              <div
+                className={`${overlayThemeClass()} h-full`}
+                style={{
+                  background: "var(--overlay)",
+                  color: "var(--foreground)",
+                }}
+              >
+                {selectedGen && (
+                  <DetailBody
+                    gen={selectedGen}
+                    onClose={() => setDetailOpen(false)}
+                    onCopy={handleCopy}
+                    onSaveEdit={handleSaveEdit}
+                    onDelete={() => setConfirmDeleteId(selectedGen.id)}
+                  />
+                )}
+              </div>
+            </Drawer.Dialog>
+          </Drawer.Content>
+        </Drawer>
+      )}
 
       {/* Delete confirm */}
-      {confirmDeleteId !== null && (
       <Modal
         isOpen={confirmDeleteId !== null}
         onOpenChange={(o) => !o && setConfirmDeleteId(null)}
@@ -663,7 +663,6 @@ export default function History() {
           </Modal.Dialog>
         </Modal.Container>
       </Modal>
-      )}
     </div>
   );
 }

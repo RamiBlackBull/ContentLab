@@ -371,9 +371,10 @@
    and with "reduce motion" enabled the opacity transition never fires
    transitionend, so the backdrop can stay mounted indefinitely and
    freeze the page. Disable hit-testing on any backdrop that is
-   animating out so the page stays interactive. Detail overlays also
-   unmount on close in the component, so this mainly guards the other
-   always-mounted modals (e.g. delete confirm).
+   animating out so the page stays interactive. Overlays are kept
+   always mounted (the react-aria pattern, so the row click reliably
+   opens them); this rule keeps a closing backdrop from blocking the
+   page after dismiss.
    ------------------------------------------------------------------ */
 [data-slot="modal-backdrop"][data-exiting="true"],
 [data-slot="drawer-backdrop"][data-exiting="true"] {

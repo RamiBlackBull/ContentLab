@@ -1,33 +1,49 @@
 ---
-name: HeroUI overlay (Modal/Drawer) exit backdrop
-description: Why an always-mounted HeroUI Modal/Drawer can leave a backdrop that blocks all clicks after close, and how to avoid it.
+name: HeroUI overlay (Modal/Drawer) open-glitch vs exit-backdrop trap
+description: Two competing HeroUI v3 overlay failure modes (open flash-close vs stuck close backdrop) and the pattern that fixes both.
 ---
 
-# HeroUI Modal/Drawer exit-animation backdrop trap
+# HeroUI Modal/Drawer: two failure modes, one safe pattern
 
-When a HeroUI v3 `Modal`/`Drawer` is kept **always mounted** and toggled via the
-`isOpen` prop, closing it plays an exit animation during which the backdrop
-(`[data-slot="modal-backdrop"]` / `[data-slot="drawer-backdrop"]`) stays in the
-DOM with `data-exiting="true"` and default `pointer-events: auto`. That backdrop
-keeps intercepting pointer events until the animation completes.
+There are TWO distinct overlay bugs that pull in opposite directions. The wrong
+fix for one re-introduces the other. The combination below resolves both.
 
-**Worst case:** the Drawer backdrop dims via a CSS `opacity` *transition*. With
-"reduce motion" enabled the rule becomes `transition: none`, so no `transitionend`
-ever fires and react-aria **never unmounts** the overlay. The backdrop then sits
-on top of the page **permanently**, swallowing every click. This reads to users as
-"the whole app froze / I can't tap anything" and shows up most on phones, where
-reduce-motion / battery-saver is commonly on.
+## Failure mode A: open flashes then immediately closes ("can't get into the screen")
+If you **conditionally mount** the overlay already-open in the SAME tick as the
+triggering click (`{open && <Modal isOpen={open} .../>}` flipped on row click),
+the triggering click's pointerup can leak into the freshly-mounted overlay's
+outside-press dismiss handler, so the overlay opens then instantly closes. Real,
+slightly-slower clicks (and the Replit preview iframe/proxy latency) hit this
+race; tight synthetic Playwright/runTest clicks usually do NOT, so automation
+passes while the real user cannot open the detail.
 
-**Rule:** prefer **conditionally mounting** the overlay (`{isOpen && selectedItem && <Modal .../>}`)
-so closing unmounts it immediately and removes the backdrop. This trades the slide/fade-out
-animation for guaranteed interactivity.
+## Failure mode B: stuck backdrop blocks all clicks after close
+If the overlay is **always mounted** and toggled via `isOpen`, closing plays an
+exit animation during which the backdrop (`[data-slot="modal-backdrop"]` /
+`[data-slot="drawer-backdrop"]`) stays in the DOM with `data-exiting="true"` and
+default `pointer-events: auto`, intercepting clicks. Worst case: with "reduce
+motion" the opacity transition becomes `transition: none`, no `transitionend`
+fires, react-aria never unmounts, and the backdrop sits on top permanently
+("the app froze").
 
-**Why:** controlled `isOpen` + always-mounted relies on an animation end event that
-may never fire (reduced motion). Conditional mount removes that dependency entirely.
+## Adopted rule (fixes both)
+Keep the overlay **always mounted** and drive it with `isOpen` (the canonical
+react-aria control model — this avoids mode A), guard the dynamic content with a
+null check inside (`{selectedItem && <Body .../>}`), AND add an unlayered global
+CSS rule so a closing/stuck backdrop never blocks the page (handles mode B):
 
-**How to apply:** for any detail/preview overlay that the user opens and closes
-repeatedly, conditionally mount it. As defense-in-depth for overlays that must stay
-mounted (e.g. confirm dialogs), add a global CSS rule:
-`[data-slot="modal-backdrop"][data-exiting="true"],[data-slot="drawer-backdrop"][data-exiting="true"]{pointer-events:none}`
-(unlayered so it wins the cascade). Note this CSS alone did NOT fix the stuck-backdrop
-case in testing; the reliable fix was conditional unmount.
+```css
+[data-slot="modal-backdrop"][data-exiting="true"],
+[data-slot="drawer-backdrop"][data-exiting="true"] { pointer-events: none; }
+```
+
+**Why:** conditional-unmount trades away the open race for a real, user-visible
+open failure; always-mounted + the exiting-backdrop pointer-events guard keeps
+opening reliable while neutralizing the stuck backdrop without depending on an
+animation-end event that may never fire.
+
+**How to apply:** for any detail/preview/confirm overlay opened from a click,
+always-mount it and toggle `isOpen`; never gate the whole overlay on the same
+state the triggering click sets. Ship the CSS rule once, globally. Verify in a
+REAL browser the cycle: open row -> close -> immediately open another row, on
+both desktop (Modal) and mobile (Drawer) viewports.

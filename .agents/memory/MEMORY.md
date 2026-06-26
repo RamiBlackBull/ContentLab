@@ -1,1 +1,1 @@
-- [HeroUI overlay exit backdrop](heroui-overlays.md) — always-mounted Modal/Drawer can leave a backdrop that blocks all clicks after close (stuck under reduce-motion); conditionally unmount.
+- [HeroUI overlay open-glitch vs exit-backdrop](heroui-overlays.md) — two opposite Modal/Drawer bugs; keep overlays always-mounted via isOpen (avoids open flash-close) AND add exiting-backdrop pointer-events:none CSS (avoids stuck backdrop).
