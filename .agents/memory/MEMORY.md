@@ -1,1 +1,1 @@
-- [HeroUI v3 Table requires Table.Content](heroui-table.md) — `<Table>` is just a div; Column/Row/Cell must live inside `<Table.Content>` or react-aria throws "cannot be rendered outside a collection".
+- [HeroUI overlay exit backdrop](heroui-overlays.md) — always-mounted Modal/Drawer can leave a backdrop that blocks all clicks after close (stuck under reduce-motion); conditionally unmount.

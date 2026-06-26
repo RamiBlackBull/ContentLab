@@ -15,10 +15,8 @@ import {
   Button,
   Chip,
   Drawer,
-  ListBox,
   Modal,
   SearchField,
-  Select,
   Skeleton,
   Spinner,
   Table,
@@ -37,6 +35,7 @@ import {
   ArrowUp,
   ArrowDown,
   ChevronsUpDown,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -553,20 +552,25 @@ export default function History() {
         </div>
       )}
 
-      {/* Detail: Modal on desktop, Drawer (bottom sheet) on mobile */}
-      {isDesktop ? (
-        <Modal isOpen={detailOpen} onOpenChange={setDetailOpen}>
-          <Modal.Backdrop />
-          <Modal.Container placement="center" size="lg" scroll="inside">
-            <Modal.Dialog aria-label="Generation details">
-              <div
-                className={overlayThemeClass()}
-                style={{
-                  background: "var(--overlay)",
-                  color: "var(--foreground)",
-                }}
-              >
-                {selectedGen && (
+      {/* Detail: Modal on desktop, Drawer (bottom sheet) on mobile.
+          Rendered only while open so the overlay fully unmounts on close.
+          This avoids HeroUI's exit-animation backdrop lingering (and, with
+          "reduce motion" enabled, getting permanently stuck) and blocking
+          pointer events on the page after the detail is dismissed. */}
+      {detailOpen &&
+        selectedGen &&
+        (isDesktop ? (
+          <Modal isOpen={detailOpen} onOpenChange={setDetailOpen}>
+            <Modal.Backdrop />
+            <Modal.Container placement="center" size="lg" scroll="inside">
+              <Modal.Dialog aria-label="Generation details">
+                <div
+                  className={overlayThemeClass()}
+                  style={{
+                    background: "var(--overlay)",
+                    color: "var(--foreground)",
+                  }}
+                >
                   <DetailBody
                     gen={selectedGen}
                     onClose={() => setDetailOpen(false)}
@@ -574,27 +578,28 @@ export default function History() {
                     onSaveEdit={handleSaveEdit}
                     onDelete={() => setConfirmDeleteId(selectedGen.id)}
                   />
-                )}
-              </div>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal>
-      ) : (
-        <Drawer isOpen={detailOpen} onOpenChange={setDetailOpen}>
-          <Drawer.Backdrop />
-          <Drawer.Content
-            placement="bottom"
-            className="max-h-[88vh] rounded-t-2xl p-0"
-          >
-            <Drawer.Dialog className="h-full p-0" aria-label="Generation details">
-              <div
-                className={`${overlayThemeClass()} h-full`}
-                style={{
-                  background: "var(--overlay)",
-                  color: "var(--foreground)",
-                }}
+                </div>
+              </Modal.Dialog>
+            </Modal.Container>
+          </Modal>
+        ) : (
+          <Drawer isOpen={detailOpen} onOpenChange={setDetailOpen}>
+            <Drawer.Backdrop />
+            <Drawer.Content
+              placement="bottom"
+              className="max-h-[88vh] rounded-t-2xl p-0"
+            >
+              <Drawer.Dialog
+                className="h-full p-0"
+                aria-label="Generation details"
               >
-                {selectedGen && (
+                <div
+                  className={`${overlayThemeClass()} h-full`}
+                  style={{
+                    background: "var(--overlay)",
+                    color: "var(--foreground)",
+                  }}
+                >
                   <DetailBody
                     gen={selectedGen}
                     onClose={() => setDetailOpen(false)}
@@ -602,14 +607,14 @@ export default function History() {
                     onSaveEdit={handleSaveEdit}
                     onDelete={() => setConfirmDeleteId(selectedGen.id)}
                   />
-                )}
-              </div>
-            </Drawer.Dialog>
-          </Drawer.Content>
-        </Drawer>
-      )}
+                </div>
+              </Drawer.Dialog>
+            </Drawer.Content>
+          </Drawer>
+        ))}
 
       {/* Delete confirm */}
+      {confirmDeleteId !== null && (
       <Modal
         isOpen={confirmDeleteId !== null}
         onOpenChange={(o) => !o && setConfirmDeleteId(null)}
@@ -658,6 +663,7 @@ export default function History() {
           </Modal.Dialog>
         </Modal.Container>
       </Modal>
+      )}
     </div>
   );
 }
@@ -863,35 +869,36 @@ function PaginationBar({
         <span className="text-xs" style={{ color: "var(--muted)" }}>
           Rows per page
         </span>
-        <Select
-          aria-label="Rows per page"
-          selectedKey={String(pageSize)}
-          onSelectionChange={(key) =>
-            onPageSize(key == null ? DEFAULT_PAGE_SIZE : Number(key))
-          }
-          className="w-auto"
-        >
-          <Select.Trigger
-            className="h-9 rounded-lg min-w-[78px]"
+        <div className="relative">
+          <select
+            aria-label="Rows per page"
+            value={String(pageSize)}
+            onChange={(e) =>
+              onPageSize(
+                e.target.value === ""
+                  ? DEFAULT_PAGE_SIZE
+                  : Number(e.target.value),
+              )
+            }
             data-testid="select-page-size"
+            className="appearance-none rounded-lg border h-9 pl-3 pr-9 text-sm font-medium focus:outline-none"
+            style={{
+              background: "var(--field-background)",
+              color: "var(--field-foreground)",
+              borderColor: "var(--border)",
+            }}
           >
-            <Select.Value />
-            <Select.Indicator />
-          </Select.Trigger>
-          <Select.Popover className={overlayThemeClass()}>
-            <ListBox>
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <ListBox.Item
-                  key={size}
-                  id={String(size)}
-                  textValue={String(size)}
-                >
-                  {size}
-                </ListBox.Item>
-              ))}
-            </ListBox>
-          </Select.Popover>
-        </Select>
+            {PAGE_SIZE_OPTIONS.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2"
+            style={{ color: "var(--muted)" }}
+          />
+        </div>
       </div>
 
       <div className="flex items-center gap-3">
@@ -949,29 +956,30 @@ function FilterSelect({
   testId?: string;
 }) {
   return (
-    <Select
-      aria-label={ariaLabel}
-      selectedKey={value}
-      onSelectionChange={(key) => onChange(key == null ? "all" : String(key))}
-      className="w-full sm:w-auto sm:min-w-[150px]"
-    >
-      <Select.Trigger
-        className="h-10 rounded-lg"
+    <div className="relative w-full sm:w-auto sm:min-w-[150px]">
+      <select
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         data-testid={testId}
+        className="w-full appearance-none rounded-lg border h-10 pl-3 pr-9 text-sm font-medium focus:outline-none"
+        style={{
+          background: "var(--field-background)",
+          color: "var(--field-foreground)",
+          borderColor: "var(--border)",
+        }}
       >
-        <Select.Value />
-        <Select.Indicator />
-      </Select.Trigger>
-      <Select.Popover className={overlayThemeClass()}>
-        <ListBox>
-          {options.map((o) => (
-            <ListBox.Item key={o.value} id={o.value} textValue={o.label}>
-              {o.label}
-            </ListBox.Item>
-          ))}
-        </ListBox>
-      </Select.Popover>
-    </Select>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2"
+        style={{ color: "var(--muted)" }}
+      />
+    </div>
   );
 }
 

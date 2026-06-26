@@ -363,3 +363,19 @@
     inset: -1px;
   }
 }
+
+/* ------------------------------------------------------------------
+   Overlay exit fix (defense-in-depth)
+   HeroUI Modal/Drawer keep their backdrop mounted during the close
+   (exit) animation. While exiting it still captures pointer events,
+   and with "reduce motion" enabled the opacity transition never fires
+   transitionend, so the backdrop can stay mounted indefinitely and
+   freeze the page. Disable hit-testing on any backdrop that is
+   animating out so the page stays interactive. Detail overlays also
+   unmount on close in the component, so this mainly guards the other
+   always-mounted modals (e.g. delete confirm).
+   ------------------------------------------------------------------ */
+[data-slot="modal-backdrop"][data-exiting="true"],
+[data-slot="drawer-backdrop"][data-exiting="true"] {
+  pointer-events: none;
+}
